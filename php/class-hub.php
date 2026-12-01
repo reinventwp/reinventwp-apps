@@ -329,7 +329,7 @@ class {{CLASS}} {
 	 * @return array
 	 */
 	private static function bundled_catalog() {
-		$app = function ( $slug, $name, $description, $category, $page = '', $released = false, $href = '', $categories = array() ) {
+		$app  = function ( $slug, $name, $description, $category, $page = '', $released = false, $href = '', $categories = array() ) {
 			return array(
 				'name'        => $name,
 				'description' => $description,
