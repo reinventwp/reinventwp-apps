@@ -343,7 +343,7 @@ class {{CLASS}} {
 				'href'        => $href,
 			);
 		};
-		return array(
+		$apps = array(
 			$app( 'natural-text-to-speech', 'Text to Speech', __( 'Read posts aloud with natural voices and highlight words as they are spoken.', '{{TEXT_DOMAIN}}' ), __( 'Content', '{{TEXT_DOMAIN}}' ), 'admin.php?page=natuteto-settings', true, self::SITE_URL . '/text-to-speech' ),
 			$app( 'reinvent-media-cleanup', 'Media Cleanup', __( 'Find unused images and files and remove them safely, with a safety net.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'upload.php?page=rwpmc-media-cleanup', true, self::SITE_URL . '/media-cleanup', array( 'Popular', 'Must have', 'Performance' ) ),
 			$app( 'reinvent-retina-images', 'Retina Images', __( 'Sharp retina images, fix blurry or missing image sizes and free up space.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'upload.php?page=rwprt-thumbnails', true, self::SITE_URL . '/retina-images' ),
@@ -352,7 +352,24 @@ class {{CLASS}} {
 			$app( 'reinvent-auto-featured-image', 'Auto Featured Image', __( 'Give every post a featured image from its first image or a fallback, and undo it in one click.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'upload.php?page=rwpaf-auto-featured-image', true, self::SITE_URL . '/auto-featured-image' ),
 			$app( 'reinvent-lightbox', 'Lightbox', __( 'Open images and galleries in a fast lightbox with photo details, slideshow, zoom and shareable links.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwplb-settings', false, self::SITE_URL . '/lightbox' ),
 			$app( 'reinvent-watermark', 'Watermark', __( 'Add a text or logo watermark to your images on upload or in bulk, and remove it any time.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'upload.php?page=rwpwm-watermark', true, self::SITE_URL . '/watermark' ),
+			$app( 'ai-agent', 'AI Agent', __( 'Bring life to your WordPress: an assistant that does admin tasks for you and answers your visitors.', '{{TEXT_DOMAIN}}' ), __( 'AI', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwpai-settings', true, self::SITE_URL . '/ai-agent' ),
 		);
+		// Apps not on WordPress.org yet: listed so the assistant knows their pages, but only shown on sites where they
+		// are installed (no "Coming soon" card: they can already be downloaded from their pages).
+		$unlisted = array(
+			$app( 'reinvent-image-zoom', 'Image Zoom', __( 'Hover zoom for every image, gallery and WooCommerce product photo, with a round lens and touch zoom on phones.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwpiz-settings', false, self::SITE_URL . '/image-zoom' ),
+			$app( 'reinvent-image-hotspot', 'Image Hotspot', __( 'A block that adds points with tooltips to any image: click to add, drag to move.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), '', false, self::SITE_URL . '/image-hotspot' ),
+			$app( 'reinvent-alt-text', 'Alt Text', __( 'Give every image alt text from its file name, only where it is missing, and undo it in one click.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'upload.php?page=rwpat-alt-text', false, self::SITE_URL . '/alt-text' ),
+			$app( 'reinvent-image-comparison', 'Image Comparison', __( 'A before/after block: visitors drag, click or swipe to compare two images.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwpic-image-comparison', false, self::SITE_URL . '/image-comparison' ),
+			$app( 'reinvent-audio-player', 'Audio Player', __( 'A better player for every Audio block: playback speed, skip buttons, resume and a sticky mini player.', '{{TEXT_DOMAIN}}' ), __( 'Content', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwpap-settings', false ),
+			$app( 'reinvent-image-links', 'Image Links', __( 'Link each gallery image to any page or URL: product pages, case studies, or partner sites.', '{{TEXT_DOMAIN}}' ), __( 'Media', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwpgl-image-links', false, self::SITE_URL . '/image-links' ),
+			$app( 'reinvent-rss-featured-image', 'RSS Featured Image', __( 'Add featured images to your RSS feed, so newsletters and feed readers show a picture with every post.', '{{TEXT_DOMAIN}}' ), __( 'Content', '{{TEXT_DOMAIN}}' ), 'admin.php?page=rwprf-rss-featured-image', false, self::SITE_URL . '/rss-featured-image' ),
+		);
+		foreach ( $unlisted as $item ) {
+			$item['coming_soon'] = false;
+			$apps[]              = $item;
+		}
+		return $apps;
 	}
 
 	/**
