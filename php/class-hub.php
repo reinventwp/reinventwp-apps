@@ -30,7 +30,7 @@ class {{CLASS}} {
 	/**
 	 * Bump when the menu or dashboard changes; the highest version wins.
 	 */
-	const HUB_VERSION = '2.6.1';
+	const HUB_VERSION = '2.6.2';
 
 	/**
 	 * Top-level menu slug shared by all Reinvent WP plugins.
@@ -43,7 +43,7 @@ class {{CLASS}} {
 	const SERVICES_URL = 'https://services.reinventwp.com/api/reinvent/plugins';
 
 	/**
-	 * Cached app list (shared by every copy of this version).
+	 * The app list last downloaded with the Refresh button (shared by every copy of this version).
 	 */
 	const CATALOG_TRANSIENT = 'reinventwp_hub_catalog_v3';
 
@@ -112,9 +112,6 @@ class {{CLASS}} {
 		}
 		if ( ! $json ) {
 			check_admin_referer( $action . '_' . $slug );
-		}
-		if ( ! function_exists( 'activate_plugin' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		$file = '';
 		foreach ( self::catalog() as $app ) {
@@ -310,15 +307,14 @@ class {{CLASS}} {
 	}
 
 	/**
-	 * Every Reinvent WP app: the list from Reinvent WP Services when it could be read,
-	 * otherwise the built-in one. Apps with 'released' => false only get a card on
-	 * sites where they're already installed, or a "Coming soon" card when the catalog
-	 * says so.
+	 * Every Reinvent WP app: the list an admin last downloaded with the Refresh button, otherwise the built-in one.
+	 * Reading it never contacts Reinvent WP Services (see download_catalog()). Apps with 'released' => false only get a
+	 * card on sites where they're already installed, or a "Coming soon" card when the catalog says so.
 	 *
 	 * @return array
 	 */
 	public static function catalog() {
-		$apps = self::remote_catalog();
+		$apps = self::saved_catalog();
 		if ( empty( $apps ) ) {
 			$apps = self::bundled_catalog();
 		}
@@ -327,8 +323,8 @@ class {{CLASS}} {
 	}
 
 	/**
-	 * Built-in list, used when Reinvent WP Services can't be reached. Same order and
-	 * pages as the default catalog in reinventwp-services (src/reinvent/utils/pluginCatalog.ts).
+	 * Built-in list, shown until an admin downloads the current one with the Refresh button (and when that download
+	 * fails). Same order and pages as the default catalog in reinventwp-services (src/reinvent/utils/pluginCatalog.ts).
 	 *
 	 * @return array
 	 */
@@ -404,17 +400,24 @@ class {{CLASS}} {
 	}
 
 	/**
-	 * App list from Reinvent WP Services, read at most once a day (once an hour after
-	 * a failure). Nothing about the site is sent: it's a plain GET of a public list, with
-	 * our own user agent instead of WordPress's (which contains the site URL).
+	 * The app list an admin last downloaded with the Refresh button, kept for 30 days.
 	 *
-	 * @return array Cleaned apps, or an empty array when the list couldn't be read.
+	 * @return array Cleaned apps, or an empty array when there is none.
 	 */
-	private static function remote_catalog() {
-		$cached = get_transient( self::CATALOG_TRANSIENT );
-		if ( is_array( $cached ) ) {
-			return $cached;
-		}
+	private static function saved_catalog() {
+		$saved = get_transient( self::CATALOG_TRANSIENT );
+		return is_array( $saved ) ? $saved : array();
+	}
+
+	/**
+	 * Downloads the app list from Reinvent WP Services. Only the Dashboard's Refresh button calls this (an admin's
+	 * click, nonce-checked): nothing in the hub contacts Reinvent WP Services on its own (WordPress.org guidelines 7
+	 * and 9). Nothing about the site is sent: it's a plain GET of a public list, with our own user agent instead of
+	 * WordPress's (which contains the site URL). A failed download keeps the list the site already has.
+	 *
+	 * @return bool Whether a new list was saved.
+	 */
+	private static function download_catalog() {
 		$apps     = array();
 		$response = wp_remote_get(
 			self::catalog_url(),
@@ -429,8 +432,11 @@ class {{CLASS}} {
 				$apps = self::clean_remote( $body['data']['plugins'] );
 			}
 		}
-		set_transient( self::CATALOG_TRANSIENT, $apps, empty( $apps ) ? HOUR_IN_SECONDS : DAY_IN_SECONDS );
-		return $apps;
+		if ( empty( $apps ) ) {
+			return false;
+		}
+		set_transient( self::CATALOG_TRANSIENT, $apps, MONTH_IN_SECONDS );
+		return true;
 	}
 
 	/**
@@ -556,9 +562,6 @@ class {{CLASS}} {
 	 * @return array
 	 */
 	private static function apps_for_page() {
-		if ( ! function_exists( 'get_plugins' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
 		$installed    = get_plugins();
 		$can_activate = current_user_can( 'activate_plugins' );
 		$can_install  = current_user_can( 'install_plugins' );
@@ -710,9 +713,9 @@ class {{CLASS}} {
 		if ( 'toplevel_page_' . self::SLUG !== $hook ) {
 			return;
 		}
-		// Refresh button: drop the cached list so it is read again below.
+		// Refresh button: the only place the hub downloads the current app list.
 		if ( isset( $_GET['refresh'], $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), self::REFRESH_ACTION ) ) {
-			delete_transient( self::CATALOG_TRANSIENT );
+			self::download_catalog();
 		}
 		// React 19 + MUI, bundled (same stack as the plugins' own admin screens).
 		wp_enqueue_script( 'reinventwp-apps', plugin_dir_url( __DIR__ ) . 'public/hub/reinventwp-apps.js', array(), self::asset_version( 'reinventwp-apps.js' ), true );
