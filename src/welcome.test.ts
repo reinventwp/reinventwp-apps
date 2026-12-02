@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HubApp } from "./types";
-import { appCounts, firstName, greeting, INTRO_SEEN_KEY, introWords, isReturning, playsIntro, rememberIntro, VISITED_KEY } from "./welcome";
+import { appCounts, firstName, greeting, INTRO_SEEN_KEY, playsIntro, rememberIntro } from "./welcome";
 
 const memory = (): Pick<Storage, "getItem" | "setItem"> => {
   const kept = new Map<string, string>();
@@ -21,29 +21,12 @@ describe("the welcome", () => {
     const session = memory();
     expect(playsIntro("?page=reinventwp-apps", session)).toBe(true);
     expect(playsIntro("?page=reinventwp-apps&refresh=1&_wpnonce=x", session)).toBe(false);
-    rememberIntro(session, memory());
+    rememberIntro(session);
     expect(session.getItem(INTRO_SEEN_KEY)).toBe("1");
     expect(playsIntro("?page=reinventwp-apps", session)).toBe(false);
     expect(playsIntro("?page=reinventwp-apps&intro=1", session)).toBe(true);
     // Blocked storage: it plays.
     expect(playsIntro("", undefined)).toBe(true);
-  });
-
-  it("says Welcome the first time and Welcome back after", () => {
-    const local = memory();
-    const apps = [app("active"), app("active"), app("inactive"), app("missing")];
-    expect(isReturning(local)).toBe(false);
-    expect(introWords({ user_name: "Demo Admin", site_name: "Demo" }, apps, false)).toEqual({
-      heading: "Welcome, Demo.",
-      line: "Demo runs 2 Reinvent WP apps. Your dashboard is ready.",
-    });
-    rememberIntro(memory(), local);
-    expect(local.getItem(VISITED_KEY)).toBe("1");
-    expect(isReturning(local)).toBe(true);
-    expect(introWords({ user_name: "", site_name: "" }, [app("active")], true)).toEqual({
-      heading: "Welcome back.",
-      line: "Your site runs 1 Reinvent WP app. Your dashboard is ready.",
-    });
   });
 
   it("greets by the time of day and counts the apps by state", () => {

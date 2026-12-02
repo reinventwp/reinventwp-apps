@@ -3,7 +3,7 @@ import { Box } from '@mui/material'
 import { motion, type TargetAndTransition, type Transition } from 'framer-motion'
 import type { ReactNode } from 'react'
 import FutureHomeScene from './FutureHomeScene'
-import HeroCopy, { type HeroWords } from './HeroCopy'
+import HeroCopy from './HeroCopy'
 import ModernHouseScene from './ModernHouseScene'
 import OldHouseScene from './OldHouseScene'
 import sceneCss from './sceneCss'
@@ -49,7 +49,7 @@ function SceneLayer({ layer, scene, children }: { layer: number; scene: number; 
 }
 
 /** The story as flat illustrations, each wiped into the next by a scan line. Used on phones and until 3D is ready. */
-export default function SvgStory({ scene, changes, words }: { scene: number; changes: number; words?: HeroWords }) {
+export default function SvgStory({ scene, changes }: { scene: number; changes: number }) {
   return (
     <>
       <style>{sceneCss}</style>
@@ -59,7 +59,7 @@ export default function SvgStory({ scene, changes, words }: { scene: number; cha
         return (
           <SceneLayer key={label} layer={layer} scene={scene}>
             <Drawing />
-            <HeroCopy real={layer === 0} text={text} title={title} words={words} />
+            <HeroCopy real={layer === 0} text={text} title={title} />
           </SceneLayer>
         )
       })}

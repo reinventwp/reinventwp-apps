@@ -2,7 +2,6 @@ import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Box, ButtonBase } from "@mui/material";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HeroWords } from "./hero/HeroCopy";
 import HubHero from "./hero/HubHero";
 import story from "./hero/story";
 import strings from "./strings";
@@ -20,82 +19,67 @@ const SWIPE_PX = 40;
 const DARK = "#080C2A";
 const GLASS = "rgba(8, 12, 42, 0.72)";
 
-const chip = {
-  backdropFilter: "blur(8px)",
-  bgcolor: "rgba(8, 12, 42, 0.5)",
-  color: "#FFFFFF",
-  fontSize: 13,
-  fontWeight: 600,
-  px: 1.5,
-  py: 0.75,
-} as const;
-
 /** "Enter dashboard": the one thing to press, with a line that fills until the intro goes on by itself. */
 function EnterButton({ onEnter, autoMs }: { onEnter: () => void; autoMs: number | null }) {
   return (
-    <>
-      <Box
-        animate={{ opacity: 1, y: 0 }}
-        component={motion.div}
-        initial={{ opacity: 0, y: 14 }}
-        transition={{ delay: 1.1, duration: 0.6, ease: "easeOut" }}
-        sx={{ bottom: 20, display: "flex", justifyContent: "center", left: 0, pointerEvents: "none", position: "absolute", right: 0 }}
+    <Box
+      animate={{ opacity: 1, y: 0 }}
+      component={motion.div}
+      initial={{ opacity: 0, y: 14 }}
+      transition={{ delay: 1.1, duration: 0.6, ease: "easeOut" }}
+      sx={{ bottom: 20, display: "flex", justifyContent: "center", left: 0, pointerEvents: "none", position: "absolute", right: 0 }}
+    >
+      <ButtonBase
+        autoFocus
+        onClick={onEnter}
+        sx={{
+          backdropFilter: "blur(10px)",
+          bgcolor: GLASS,
+          border: "1px solid rgba(255, 255, 255, 0.3)",
+          borderRadius: 999,
+          color: "#FFFFFF",
+          fontSize: "1.08rem",
+          fontWeight: 700,
+          gap: 1,
+          letterSpacing: "0.01em",
+          overflow: "hidden",
+          pointerEvents: "auto",
+          position: "relative",
+          px: 4,
+          py: 1.6,
+          transition: "transform 200ms ease, background-color 200ms ease",
+          // A slow breathing glow, like a game's "press start".
+          "@keyframes rwpIntroGlow": {
+            "0%, 100%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 0 rgba(95, 240, 255, 0.0)" },
+            "50%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 8px rgba(95, 240, 255, 0.22)" },
+          },
+          animation: "rwpIntroGlow 2.6s ease-in-out infinite",
+          "&:hover, &:focus-visible": { bgcolor: "rgba(8, 12, 42, 0.92)", transform: "translateY(-2px) scale(1.03)" },
+          "& svg": { fontSize: 20, transition: "transform 200ms ease" },
+          "&:hover svg, &:focus-visible svg": { transform: "translateX(3px)" },
+          "@media (prefers-reduced-motion: reduce)": { animation: "none", transition: "none" },
+        }}
       >
-        <ButtonBase
-          autoFocus
-          onClick={onEnter}
-          sx={{
-            backdropFilter: "blur(10px)",
-            bgcolor: GLASS,
-            border: "1px solid rgba(255, 255, 255, 0.3)",
-            borderRadius: 999,
-            color: "#FFFFFF",
-            fontSize: "1.08rem",
-            fontWeight: 700,
-            gap: 1,
-            letterSpacing: "0.01em",
-            overflow: "hidden",
-            pointerEvents: "auto",
-            position: "relative",
-            px: 4,
-            py: 1.6,
-            transition: "transform 200ms ease, background-color 200ms ease",
-            // A slow breathing glow, like a game's "press start".
-            "@keyframes rwpIntroGlow": {
-              "0%, 100%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 0 rgba(95, 240, 255, 0.0)" },
-              "50%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 8px rgba(95, 240, 255, 0.22)" },
-            },
-            animation: "rwpIntroGlow 2.6s ease-in-out infinite",
-            "&:hover, &:focus-visible": { bgcolor: "rgba(8, 12, 42, 0.92)", transform: "translateY(-2px) scale(1.03)" },
-            "& svg": { fontSize: 20, transition: "transform 200ms ease" },
-            "&:hover svg, &:focus-visible svg": { transform: "translateX(3px)" },
-            "@media (prefers-reduced-motion: reduce)": { animation: "none", transition: "none" },
-          }}
-        >
-          {strings.intro_enter}
-          <ArrowForwardRoundedIcon />
-          {autoMs !== null && (
-            <Box
-              aria-hidden
-              sx={{
-                animation: `rwpIntroFill ${autoMs}ms linear forwards`,
-                bgcolor: "#5FF0FF",
-                bottom: 0,
-                height: 3,
-                left: 0,
-                position: "absolute",
-                transformOrigin: "left",
-                width: "100%",
-                "@keyframes rwpIntroFill": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
-              }}
-            />
-          )}
-        </ButtonBase>
-      </Box>
-      <Box aria-hidden sx={{ ...chip, bottom: 16, display: { xs: "none", md: "block" }, pointerEvents: "none", position: "absolute", right: 16 }}>
-        {strings.intro_key} ↵
-      </Box>
-    </>
+        {strings.intro_enter}
+        <ArrowForwardRoundedIcon />
+        {autoMs !== null && (
+          <Box
+            aria-hidden
+            sx={{
+              animation: `rwpIntroFill ${autoMs}ms linear forwards`,
+              bgcolor: "#5FF0FF",
+              bottom: 0,
+              height: 3,
+              left: 0,
+              position: "absolute",
+              transformOrigin: "left",
+              width: "100%",
+              "@keyframes rwpIntroFill": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
+            }}
+          />
+        )}
+      </ButtonBase>
+    </Box>
   );
 }
 
@@ -113,8 +97,6 @@ function Opening() {
 }
 
 interface IntroProps {
-  /** The welcome over the scene. */
-  words: HeroWords;
   /** False when notices sit above the page: the scene then starts under them. */
   flush: boolean;
   /** Called once the intro has left the screen. */
@@ -122,11 +104,11 @@ interface IntroProps {
 }
 
 /**
- * The page's intro, like a game's before its menu: the 3D story of the house with a welcome over it, filling the
- * screen. It goes on to the dashboard when the story has played, or at once on the button, Enter, Space, Esc, a
+ * The page's intro, like a game's before its menu: the 3D story of the house under reinventwp.com's headline, filling
+ * the screen. It goes on to the dashboard when the story has played, or at once on the button, Enter, Space, Esc, a
  * scroll down or a swipe up. While it plays, the floating assistant stays out of the picture.
  */
-export default function Intro({ words, flush, onDone }: IntroProps) {
+export default function Intro({ flush, onDone }: IntroProps) {
   const reduce = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -209,7 +191,7 @@ export default function Intro({ words, flush, onDone }: IntroProps) {
         sx={{ position: "relative", transformOrigin: "50% 62%" }}
         transition={{ duration: reduce ? 0 : LEAVE_S, ease: [0.4, 0, 0.2, 1] }}
       >
-        <HubHero action={<EnterButton autoMs={reduce ? null : AUTO_ENTER_MS} onEnter={enter} />} flush={flush} words={words} />
+        <HubHero action={<EnterButton autoMs={reduce ? null : AUTO_ENTER_MS} onEnter={enter} />} flush={flush} />
         {!reduce && <Opening />}
       </Box>
     </Box>

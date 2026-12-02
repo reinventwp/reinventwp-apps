@@ -27,7 +27,7 @@ const era = (sun: string, sunStrength: number, sunPosition: [number, number, num
 /** Old: a low orange sunset. Modern: a bright clear day. Future: cool moonlight over a dark deck. */
 const eras: Era[] = [
   era('#FFC27A', 2.6, [7, 3.2, -1.5], '#F3DDB8', '#7A4A22', 0.85, '#6E4B2C', '#4A3020'),
-  era('#FFFFFF', 2.8, [5, 9, 6], '#DCEEFF', '#9FD69A', 1.15, '#8ECF88', '#B08A62'),
+  era('#FFF6E6', 3.2, [6, 8, 5], '#CFE4FA', '#8FBF86', 0.8, '#74B866', '#7C6248'),
   era('#A9BFFF', 1.3, [-5, 8, 5], '#6A55C8', '#1A1550', 1.1, '#151B4C', '#0B0F30'),
 ]
 

@@ -1,9 +1,9 @@
 import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import { Box, Chip, CircularProgress, IconButton, Link, Stack, type Theme, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import { Box, Chip, CircularProgress, GlobalStyles, IconButton, Link, Stack, type Theme, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import AppCard from "./AppCard";
 import SuitePassBadge from "./SuitePassBadge";
 import { announceApp, UpdateAppContext } from "./appSwitch";
@@ -13,12 +13,20 @@ import Summary from "./Summary";
 import SuitePassCard from "./suite/SuitePassCard";
 import hubApps from "./apps";
 import strings from "./strings";
-import theme, { NEUTRAL_BORDER, sectionSurface } from "./theme";
+import theme, { NEUTRAL_BORDER } from "./theme";
 import type { HubApp, HubData } from "./types";
-import { browser, introWords, isReturning, playsIntro, rememberIntro } from "./welcome";
+import { browser, playsIntro, rememberIntro } from "./welcome";
 
-/** Every Reinvent WP plugin, on reinventwp.com. */
-const CATALOG_URL = "https://reinventwp.com/plugins";
+/**
+ * The dashboard is the whole page: wp-admin's grey around and under it turns white, so the panel has no frame and no
+ * grey gap to wp-admin's bar, its menu or the window's edge. This script only runs on the dashboard's own page.
+ */
+const WHITE_PAGE = (
+  <GlobalStyles styles={{ "html, body, #wpwrap, #wpcontent, #wpbody, #wpbody-content, #wpfooter": { backgroundColor: "#FFFFFF" } }} />
+);
+
+/** Reinvent WP's home page, behind "by Reinvent WP". */
+const SITE_URL = "https://reinventwp.com/";
 
 /** wp-admin's bar, as a CSS length. */
 const ADMIN_BAR = "var(--wp-admin--admin-bar--height, 32px)";
@@ -209,7 +217,7 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
 }
 
 /**
- * The "Reinvent WP Apps" page, in two acts like a game: the intro (the 3D story with a welcome over it), then the
+ * The "Reinvent WP Apps" page, in two acts like a game: the intro (the homepage's 3D story and headline), then the
  * dashboard, one sharp section panel (reinventwp.com design system). The dashboard has the title, the Suite Pass
  * offer (sites without a paid licence only), and two columns: the summary and the app lists (the "Must have" apps,
  * the rest of the catalog with category chips, the site's own apps), and beside them the front desk, the assistant
@@ -230,8 +238,6 @@ export default function App({ data }: { data: HubData }) {
   const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search, browser.session()) ? "intro" : "dashboard"));
   /** The dashboard was reached through the intro on this load, so it makes an entrance. */
   const [arrived, setArrived] = useState(false);
-  // Read once: leaving the intro marks the browser as returning.
-  const words = useMemo(() => introWords(data, data.apps, isReturning(browser.local())), [data]);
   const withDesk = hasAssistant();
 
   // After a refresh or an asked-for intro, drop the parameters from the address bar so reloading doesn't repeat them.
@@ -243,7 +249,7 @@ export default function App({ data }: { data: HubData }) {
   }, []);
 
   const enterDashboard = useCallback(() => {
-    rememberIntro(browser.session(), browser.local());
+    rememberIntro(browser.session());
     window.scrollTo(0, 0);
     setArrived(true);
     setStage("dashboard");
@@ -258,7 +264,7 @@ export default function App({ data }: { data: HubData }) {
     return (
       <ThemeProvider theme={theme}>
         <Box sx={{ color: "text.primary", fontFamily: theme.typography.fontFamily, mr: { xs: 1.25, sm: 2.5 }, my: 2.5 }}>
-          <Intro flush={!noticesAbove} onDone={enterDashboard} words={words} />
+          <Intro flush={!noticesAbove} onDone={enterDashboard} />
         </Box>
       </ThemeProvider>
     );
@@ -266,44 +272,51 @@ export default function App({ data }: { data: HubData }) {
 
   return (
     <ThemeProvider theme={theme}>
+      {WHITE_PAGE}
       <Box
         sx={{
           color: "text.primary",
           fontFamily: theme.typography.fontFamily,
           mr: { xs: 1.25, sm: 2.5 },
-          my: 2.5,
         }}
       >
         <Box
           component="main"
           sx={{
-            ...sectionSurface,
+            bgcolor: "#FFFFFF",
             boxSizing: "border-box",
-            p: { xs: 2.5, md: 3, xl: 5 },
+            // wp-admin's own 20px gutter (10px on small screens) is the left margin; the rest matches it.
+            pb: { xs: 2.5, md: 3, xl: 5 },
+            pl: 0,
+            pr: { xs: 0, md: 0.5, xl: 2.5 },
+            pt: { xs: 2.5, md: 3 },
             // Fill the screen down to wp-admin's footer area (20px margin + its 85px), which also
             // leaves room for the bot's "Describe a problem…" field pinned to the bottom (bot.js).
             minHeight: `calc(100vh - ${ADMIN_BAR} - 105px)`,
           }}
         >
           <Stack {...rise(0)} component={motion.div} direction="row" spacing={2} alignItems="flex-start" justifyContent="space-between">
-            <Stack direction="row" alignItems="center" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mb: "0.35em" }}>
-              <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 700 }}>
-                <Tooltip title={strings.catalog_hint} placement="right">
-                  <Link
-                    href={hubApps.siteLink(CATALOG_URL, "apps_hub", "all_plugins")}
-                    target="_blank"
-                    rel="noopener"
-                    color="inherit"
-                    underline="hover"
-                    // wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
-                    sx={{ "&:hover, &:focus": { color: "primary.main" } }}
-                  >
-                    {strings.title}
-                  </Link>
-                </Tooltip>
-              </Typography>
-              {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
-            </Stack>
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" alignItems="center" spacing={1.5} useFlexGap flexWrap="wrap">
+                <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 750, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
+                  {strings.dashboard_title}
+                </Typography>
+                {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
+              </Stack>
+              <Tooltip title={strings.catalog_hint} placement="bottom-start">
+                <Link
+                  href={hubApps.siteLink(SITE_URL, "apps_hub", "dashboard_byline")}
+                  target="_blank"
+                  rel="noopener"
+                  underline="hover"
+                  variant="body2"
+                  // wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
+                  sx={{ color: "text.secondary", display: "inline-block", fontWeight: 600, mt: 0.25, "&:hover, &:focus": { color: "primary.main" } }}
+                >
+                  {strings.dashboard_by}
+                </Link>
+              </Tooltip>
+            </Box>
             <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
               <Tooltip title={strings.intro_replay}>
                 <IconButton
