@@ -3,6 +3,26 @@ const strings = {
   title: "Reinvent WP Apps",
   summary: "%1$d of %2$d apps active on this site.",
   scroll_down: "Scroll down",
+  intro_welcome: "Welcome, %s.",
+  intro_welcome_back: "Welcome back, %s.",
+  intro_welcome_plain: "Welcome.",
+  intro_welcome_back_plain: "Welcome back.",
+  intro_line: "%1$s runs %2$d Reinvent WP apps. Your dashboard is ready.",
+  intro_line_one: "%1$s runs 1 Reinvent WP app. Your dashboard is ready.",
+  intro_enter: "Enter dashboard",
+  intro_key: "or press Enter",
+  intro_replay: "Play the intro again",
+  greeting_morning: "Good morning",
+  greeting_afternoon: "Good afternoon",
+  greeting_evening: "Good evening",
+  summary_line: "%1$d of %2$d Reinvent WP apps are working on %3$s.",
+  summary_active: "Active",
+  summary_off: "Switched off",
+  summary_missing: "Not installed",
+  summary_active_hint: "Apps working on this site now",
+  summary_off_hint: "Installed, but not doing anything until you activate them",
+  summary_missing_hint: "Apps you could still add",
+  this_site: "this site",
   your_apps: "Your apps",
   your_apps_active: "%d active",
   must_have: "Must have",
@@ -64,6 +84,9 @@ const strings = {
   ask_settings_title: "Assistant settings",
   ask_dialog_close: "Close",
   ask_privacy: "privacy",
+  reception_title: "Tell me about",
+  reception_intro: "I'm the front desk for your site. Complain, ask, or just think out loud: I'll listen and point you to a fix.",
+  reception_start: "Start chatting",
   ask_soul_title: "From now on, your WordPress",
   ask_soul_link: "See everything the AI Agent can do",
   ask_try: "Try asking",
@@ -182,3 +205,6 @@ export default strings;
 
 /** Endings typed after "From now on, your WordPress" on the assistant's welcome, one after another. */
 export const SOUL_PHRASES = ["has a soul.", "can think.", "can do admin tasks."];
+
+/** Endings typed after "Tell me about" on the receptionist's welcome (the Apps page), one after another. */
+export const RECEPTION_PHRASES = ["your slow pages.", "a layout that broke.", "a plugin you can't find.", "anything on your site."];

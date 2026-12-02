@@ -112,6 +112,11 @@ interface AssistantPanelProps {
    * header (the host has its own), no drag or resize, the conversation in a centred column.
    */
   embedded?: boolean;
+  /**
+   * Embedded in a spot of a normal page (the Apps page's front desk) rather than in a host app: the panel keeps its
+   * own header (title, history, new chat, settings), without dragging or the minimize button.
+   */
+  inline?: boolean;
   /** Chats saved in WordPress (AI Agent active): the header gets a history button. */
   chats?: ChatsConfig | null;
   /** The plan and its hourly and monthly use (usage.ts); the ring shows when it's known. */
@@ -373,6 +378,7 @@ export default function AssistantPanel({
   panelMode,
   onPanelModeChange,
   embedded = false,
+  inline = false,
   chats = null,
   chatId = null,
   savedAt = 0,
@@ -389,12 +395,16 @@ export default function AssistantPanel({
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    // In a spot of a page the field takes the focus without the page jumping to it.
+    inputRef.current?.focus({ preventScroll: inline });
+  }, [inline]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, loading]);
+    // In a spot of a page only the conversation scrolls: scrollIntoView would move the page too.
+    const list = listRef.current;
+    if (inline && list) list.scrollTop = list.scrollHeight;
+    else endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, loading, inline]);
 
   const [attachments, setAttachments] = useState<PreparedImage[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -570,20 +580,20 @@ export default function AssistantPanel({
         color: "text.primary",
       }}
     >
-      {!embedded && (
+      {(!embedded || inline) && (
       <Stack
         direction="row"
         alignItems="center"
         spacing={0.5}
-        onPointerDown={floating.onDragStart}
-        title={isPhone ? undefined : strings.ask_drag}
+        onPointerDown={inline ? undefined : floating.onDragStart}
+        title={isPhone || inline ? undefined : strings.ask_drag}
         sx={{
           zIndex: 1,
           px: 2,
           py: 1.25,
           transition: "background-color 0.15s ease",
-          cursor: isPhone ? "default" : "grab",
-          touchAction: isPhone ? "auto" : "none",
+          cursor: isPhone || inline ? "default" : "grab",
+          touchAction: isPhone || inline ? "auto" : "none",
           ...(welcome
             ? {
                 // On the welcome the header floats over the scene and blends into it: no strip, no line.
@@ -591,7 +601,7 @@ export default function AssistantPanel({
                 top: 0,
                 left: 0,
                 right: 0,
-                ...(!isPhone && { "&:hover": { bgcolor: "rgba(7, 21, 34, 0.04)" } }),
+                ...(!isPhone && !inline && { "&:hover": { bgcolor: "rgba(7, 21, 34, 0.04)" } }),
               }
             : {
                 // In a chat it is its own, darker strip.
@@ -599,7 +609,7 @@ export default function AssistantPanel({
                 bgcolor: HEADER_BG,
                 borderBottom: NEUTRAL_BORDER,
                 // Darker on hover, so the header reads as something you can grab and drag.
-                ...(!isPhone && { "&:hover": { bgcolor: HEADER_BG_HOVER } }),
+                ...(!isPhone && !inline && { "&:hover": { bgcolor: HEADER_BG_HOVER } }),
                 // The chat fades in under the header, like it fades out above the composer.
                 "&::after": {
                   content: '""',
@@ -679,11 +689,13 @@ export default function AssistantPanel({
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title={strings.ask_close}>
-          <IconButton aria-label={strings.ask_close} onClick={onClose} size="small">
-            <KeyboardArrowDownRoundedIcon />
-          </IconButton>
-        </Tooltip>
+        {!inline && (
+          <Tooltip title={strings.ask_close}>
+            <IconButton aria-label={strings.ask_close} onClick={onClose} size="small">
+              <KeyboardArrowDownRoundedIcon />
+            </IconButton>
+          </Tooltip>
+        )}
       </Stack>
       )}
 
@@ -801,7 +813,7 @@ export default function AssistantPanel({
       <Box
         sx={{
           position: "relative",
-          px: embedded ? COLUMN_PADDING : 1.5,
+          px: embedded && !inline ? COLUMN_PADDING : 1.5,
           pb: 1.5,
           pt: 0.5,
           bgcolor: CHAT_BG,

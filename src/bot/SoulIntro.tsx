@@ -273,8 +273,8 @@ interface SoulIntroProps {
   linkLabel: string;
   href: string;
   external: boolean;
-  /** Small label over the example questions. */
-  tryLabel: string;
+  /** Small label over the example questions; none when left out. */
+  tryLabel?: string;
   /** The example questions, kept at the bottom, just above the composer. */
   children: ReactNode;
 }
@@ -357,14 +357,16 @@ export default function SoulIntro({ title, phrases, intro, linkLabel, href, exte
         <Typography variant="body2" color="text.secondary" sx={{ mx: "auto", mb: 1.5, maxWidth: 320, fontSize: "0.95rem" }}>
           {intro}
         </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          component="p"
-          sx={{ mb: 1, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: "0.7rem" }}
-        >
-          {tryLabel}
-        </Typography>
+        {tryLabel && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            component="p"
+            sx={{ mb: 1, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: "0.7rem" }}
+          >
+            {tryLabel}
+          </Typography>
+        )}
         {children}
       </Box>
     </Box>

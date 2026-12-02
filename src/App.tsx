@@ -1,19 +1,29 @@
+import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import { Box, Chip, CircularProgress, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Chip, CircularProgress, IconButton, Link, Stack, type Theme, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
-import { useCallback, useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppCard from "./AppCard";
 import SuitePassBadge from "./SuitePassBadge";
 import { announceApp, UpdateAppContext } from "./appSwitch";
-import HubHero from "./hero/HubHero";
+import Intro from "./Intro";
+import Receptionist, { hasAssistant } from "./Receptionist";
+import Summary from "./Summary";
 import SuitePassCard from "./suite/SuitePassCard";
 import hubApps from "./apps";
 import strings from "./strings";
 import theme, { NEUTRAL_BORDER, sectionSurface } from "./theme";
 import type { HubApp, HubData } from "./types";
+import { browser, introWords, isReturning, playsIntro, rememberIntro } from "./welcome";
 
 /** Every Reinvent WP plugin, on reinventwp.com. */
 const CATALOG_URL = "https://reinventwp.com/plugins";
+
+/** wp-admin's bar, as a CSS length. */
+const ADMIN_BAR = "var(--wp-admin--admin-bar--height, 32px)";
+/** Room a heading keeps above it when the page scrolls to it. */
+const SCROLL_MARGIN = `calc(${ADMIN_BAR} + 20px)`;
 
 function CardGrid({ apps }: { apps: HubApp[] }) {
   return (
@@ -36,7 +46,7 @@ function CardGrid({ apps }: { apps: HubApp[] }) {
 function SectionTitle({ id, title, intro }: { id: string; title: string; intro: string }) {
   return (
     <Box sx={{ mb: 2 }}>
-      <Typography id={id} variant="h6" component="h2">
+      <Typography id={id} variant="h6" component="h2" sx={{ scrollMarginTop: SCROLL_MARGIN }}>
         {title}
       </Typography>
       <Typography variant="body2" color="text.secondary">
@@ -88,7 +98,7 @@ function YourApps({ apps }: { apps: HubApp[] }) {
   return (
     <Box component="section" aria-labelledby="rwp-your-apps">
       <Stack direction="row" spacing={1.5} alignItems="baseline" sx={{ mb: 2 }}>
-        <Typography id="rwp-your-apps" variant="h6" component="h2">
+        <Typography id="rwp-your-apps" variant="h6" component="h2" sx={{ scrollMarginTop: SCROLL_MARGIN }}>
           {strings.your_apps}
         </Typography>
         <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
@@ -134,10 +144,76 @@ function useNoticesAbove(): boolean {
   return above;
 }
 
+/** The front desk is never shorter than this, even when what is above it leaves less room. */
+const DESK_MIN_HEIGHT = 440;
+/** The gap the front desk keeps to the window's bottom, and to wp-admin's bar once it sticks. */
+const DESK_GAP = 20;
+
 /**
- * The "Reinvent WP Apps" page: one sharp section panel (reinventwp.com design system). The homepage's hero on
- * top, the title, the Suite Pass offer (sites without a paid licence only), the "Must have" apps
- * (installed or not), the rest of the catalog with category chips, and the site's own apps at the bottom.
+ * The second column: it sticks under wp-admin's bar while the lists scroll, and its bottom edge stays on screen
+ * from the first moment. Its height is the room between its top and the window's bottom, so when a promo above
+ * pushes it down it starts shorter and grows as the page scrolls, and the chat's field is never below the fold.
+ * Stacked (narrow windows) it is a block of a fixed height between the summary and the lists.
+ */
+function DeskColumn({ entrance, children }: { entrance: boolean; children: ReactNode }) {
+  const wide = useMediaQuery((current: Theme) => current.breakpoints.up("lg"));
+  const column = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = column.current;
+    if (!element) return undefined;
+    if (!wide) {
+      element.style.removeProperty("height");
+      return undefined;
+    }
+    let frame = 0;
+    const fit = () => {
+      frame = 0;
+      const room = window.innerHeight - Math.max(element.getBoundingClientRect().top, 0) - DESK_GAP;
+      element.style.height = `${Math.max(DESK_MIN_HEIGHT, Math.round(room))}px`;
+    };
+    const ask = () => {
+      frame ||= window.requestAnimationFrame(fit);
+    };
+    fit();
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    // What sits above (the promo, the summary) can change height after load.
+    const above = new ResizeObserver(ask);
+    if (element.parentElement) above.observe(element.parentElement);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", ask);
+      window.removeEventListener("resize", ask);
+      above.disconnect();
+    };
+  }, [wide]);
+
+  return (
+    <Box
+      animate={entrance ? { opacity: 1, x: 0 } : undefined}
+      component={motion.div}
+      initial={entrance ? { opacity: 0, x: 36 } : false}
+      ref={column}
+      sx={{
+        gridArea: "desk",
+        height: "min(74vh, 620px)",
+        position: { lg: "sticky" },
+        top: { lg: `calc(${ADMIN_BAR} + ${DESK_GAP}px)` },
+      }}
+      transition={{ delay: 0.3, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/**
+ * The "Reinvent WP Apps" page, in two acts like a game: the intro (the 3D story with a welcome over it), then the
+ * dashboard, one sharp section panel (reinventwp.com design system). The dashboard has the title, the Suite Pass
+ * offer (sites without a paid licence only), and two columns: the summary and the app lists (the "Must have" apps,
+ * the rest of the catalog with category chips, the site's own apps), and beside them the front desk, the assistant
+ * drawn into the page. The intro plays once per browser tab (welcome.ts).
  */
 export default function App({ data }: { data: HubData }) {
   // Activate and Deactivate change a card in place (appSwitch.ts).
@@ -150,11 +226,43 @@ export default function App({ data }: { data: HubData }) {
   const showSuite = data.show_suite !== false;
   const [refreshing, setRefreshing] = useState(false);
   const noticesAbove = useNoticesAbove();
+  const reduce = useReducedMotion();
+  const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search, browser.session()) ? "intro" : "dashboard"));
+  /** The dashboard was reached through the intro on this load, so it makes an entrance. */
+  const [arrived, setArrived] = useState(false);
+  // Read once: leaving the intro marks the browser as returning.
+  const words = useMemo(() => introWords(data, data.apps, isReturning(browser.local())), [data]);
+  const withDesk = hasAssistant();
 
-  // After a refresh, drop the nonce from the address bar so reloading doesn't refresh again.
+  // After a refresh or an asked-for intro, drop the parameters from the address bar so reloading doesn't repeat them.
   useEffect(() => {
-    if (window.location.search.includes("refresh=1")) window.history.replaceState(null, "", data.page_url);
-  }, [data.page_url]);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("refresh") !== "1" && url.searchParams.get("intro") !== "1") return;
+    ["refresh", "_wpnonce", "intro"].forEach((name) => url.searchParams.delete(name));
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  const enterDashboard = useCallback(() => {
+    rememberIntro(browser.session(), browser.local());
+    window.scrollTo(0, 0);
+    setArrived(true);
+    setStage("dashboard");
+  }, []);
+
+  const rise = (delay: number) =>
+    arrived && !reduce
+      ? { animate: { opacity: 1, y: 0 }, initial: { opacity: 0, y: 26 }, transition: { delay, duration: 0.55, ease: [0.22, 1, 0.36, 1] as const } }
+      : {};
+
+  if (stage === "intro") {
+    return (
+      <ThemeProvider theme={theme}>
+        <Box sx={{ color: "text.primary", fontFamily: theme.typography.fontFamily, mr: { xs: 1.25, sm: 2.5 }, my: 2.5 }}>
+          <Intro flush={!noticesAbove} onDone={enterDashboard} words={words} />
+        </Box>
+      </ThemeProvider>
+    );
+  }
 
   return (
     <ThemeProvider theme={theme}>
@@ -171,34 +279,13 @@ export default function App({ data }: { data: HubData }) {
           sx={{
             ...sectionSurface,
             boxSizing: "border-box",
-            p: { xs: 2.5, md: 5 },
+            p: { xs: 2.5, md: 3, xl: 5 },
             // Fill the screen down to wp-admin's footer area (20px margin + its 85px), which also
             // leaves room for the bot's "Describe a problem…" field pinned to the bottom (bot.js).
-            minHeight: "calc(100vh - var(--wp-admin--admin-bar--height, 32px) - 105px)",
+            minHeight: `calc(100vh - ${ADMIN_BAR} - 105px)`,
           }}
         >
-          {/*
-            The hero comes first and runs out of the panel: over its padding and border, and over the grey gap up to
-            wp-admin's bar, its menu and the window's right edge, so nothing frames it. With notices above the page
-            it stays under them, at the panel's top.
-          */}
-          <Box
-            sx={{
-              "--rwp-pad": { xs: "20px", md: "40px" },
-              "--rwp-gap-right": { xs: "10px", sm: "20px" },
-              // wp-admin's own left gap: 20px, and 10px on its small-screen layout.
-              "--rwp-gap-left": "20px",
-              "@media (max-width: 782px)": { "--rwp-gap-left": "10px" },
-              mb: 3,
-              ml: "calc(-1 * (var(--rwp-pad) + 1px + var(--rwp-gap-left)))",
-              mr: "calc(-1 * (var(--rwp-pad) + 1px + var(--rwp-gap-right)))",
-              mt: noticesAbove ? "calc(-1 * var(--rwp-pad))" : "calc(-1 * (var(--rwp-pad) + 21px))",
-            }}
-          >
-            <HubHero flush={!noticesAbove} />
-          </Box>
-
-          <Stack direction="row" spacing={2} alignItems="flex-start" justifyContent="space-between">
+          <Stack {...rise(0)} component={motion.div} direction="row" spacing={2} alignItems="flex-start" justifyContent="space-between">
             <Stack direction="row" alignItems="center" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mb: "0.35em" }}>
               <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 700 }}>
                 <Tooltip title={strings.catalog_hint} placement="right">
@@ -217,27 +304,71 @@ export default function App({ data }: { data: HubData }) {
               </Typography>
               {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
             </Stack>
-            <Tooltip title={strings.refresh_hint}>
-              <IconButton
-                aria-label={strings.refresh_hint}
-                href={data.refresh_url}
-                onClick={() => setRefreshing(true)}
-                disabled={refreshing}
-                sx={{ border: NEUTRAL_BORDER, borderRadius: 2, color: "primary.main", flexShrink: 0 }}
-              >
-                {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
-              </IconButton>
-            </Tooltip>
+            <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+              <Tooltip title={strings.intro_replay}>
+                <IconButton
+                  aria-label={strings.intro_replay}
+                  onClick={() => {
+                    setArrived(false);
+                    setStage("intro");
+                  }}
+                  sx={{ border: NEUTRAL_BORDER, borderRadius: 2, color: "primary.main" }}
+                >
+                  <MovieOutlinedIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={strings.refresh_hint}>
+                <IconButton
+                  aria-label={strings.refresh_hint}
+                  href={data.refresh_url}
+                  onClick={() => setRefreshing(true)}
+                  disabled={refreshing}
+                  sx={{ border: NEUTRAL_BORDER, borderRadius: 2, color: "primary.main" }}
+                >
+                  {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
+                </IconButton>
+              </Tooltip>
+            </Stack>
           </Stack>
 
-          <Stack spacing={5} sx={{ mt: 3 }}>
-            {showSuite && <SuitePassCard />}
-            <UpdateAppContext.Provider value={updateApp}>
-              <MustHave apps={mustHave} />
-              <MoreApps apps={more} />
-              <YourApps apps={installed} />
-            </UpdateAppContext.Provider>
-          </Stack>
+          {showSuite && (
+            <Box {...rise(0.08)} component={motion.div} sx={{ mt: 3 }}>
+              <SuitePassCard />
+            </Box>
+          )}
+
+          {/*
+            Two columns from a wide window on: the summary and the app lists, and the front desk beside them, which
+            stays on screen while the lists scroll. Narrower, they stack: summary, front desk, lists.
+          */}
+          <Box
+            sx={{
+              alignItems: "start",
+              columnGap: 3,
+              display: "grid",
+              gridTemplateAreas: { xs: '"summary" "desk" "lists"', lg: withDesk ? '"summary desk" "lists desk"' : '"summary" "lists"' },
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: withDesk ? "minmax(0, 1fr) clamp(340px, 30%, 420px)" : "minmax(0, 1fr)" },
+              gridTemplateRows: { lg: "auto 1fr" },
+              mt: 3,
+              rowGap: 4,
+            }}
+          >
+            <Box {...rise(0.16)} component={motion.div} sx={{ gridArea: "summary" }}>
+              <Summary apps={apps} data={data} />
+            </Box>
+            {withDesk && (
+              <DeskColumn entrance={arrived && !reduce}>
+                <Receptionist />
+              </DeskColumn>
+            )}
+            <Stack {...rise(0.24)} component={motion.div} spacing={5} sx={{ gridArea: "lists", minWidth: 0 }}>
+              <UpdateAppContext.Provider value={updateApp}>
+                <MustHave apps={mustHave} />
+                <MoreApps apps={more} />
+                <YourApps apps={installed} />
+              </UpdateAppContext.Provider>
+            </Stack>
+          </Box>
         </Box>
       </Box>
     </ThemeProvider>

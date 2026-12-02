@@ -1,9 +1,10 @@
 import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
 import { Box, ButtonBase, Stack, type Theme, useMediaQuery } from "@mui/material";
 import { useReducedMotion } from "framer-motion";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import strings from "../strings";
 import Hero3D from "./Hero3D";
+import type { HeroWords } from "./HeroCopy";
 import story from "./story";
 import SvgStory from "./SvgStory";
 import useHeroSnap from "./useHeroSnap";
@@ -71,7 +72,15 @@ function ScrollDown({ onClick }: { onClick: () => void }) {
   );
 }
 
-export default function HubHero({ flush = true }: { flush?: boolean }) {
+interface HubHeroProps {
+  flush?: boolean;
+  /** Other words than the homepage's (the intro's welcome). */
+  words?: HeroWords;
+  /** Shown instead of "Scroll down" (the intro's Enter button). */
+  action?: ReactNode;
+}
+
+export default function HubHero({ flush = true, words, action }: HubHeroProps) {
   const { scene, changes } = story.useStory();
   const root = useRef<HTMLElement>(null);
   const scrollDown = useHeroSnap(root);
@@ -94,10 +103,10 @@ export default function HubHero({ flush = true }: { flush?: boolean }) {
         position: "relative",
       }}
     >
-      {!(use3D && covered) && <SvgStory changes={changes} scene={scene} />}
-      {use3D && <Hero3D onCovered={setCovered} scene={scene} />}
+      {!(use3D && covered) && <SvgStory changes={changes} scene={scene} words={words} />}
+      {use3D && <Hero3D onCovered={setCovered} scene={scene} words={words} />}
       <StoryProgress scene={scene} />
-      <ScrollDown onClick={scrollDown} />
+      {action ?? <ScrollDown onClick={scrollDown} />}
     </Box>
   );
 }

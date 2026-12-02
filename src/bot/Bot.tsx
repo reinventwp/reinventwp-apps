@@ -7,6 +7,7 @@ import strings, { ASK_TYPING } from "../strings";
 import theme from "../theme";
 import AskBar from "./AskBar";
 import ChatLauncher from "./ChatLauncher";
+import StartChat from "./StartChat";
 import AssistantPanel, { PANEL_WIDTH } from "./AssistantPanel";
 import SettingsDialog from "./SettingsDialog";
 import useDisplay from "./useDisplay";
@@ -39,10 +40,22 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const readOnly = useSyncExternalStore(embedStore.subscribe, embedStore.readOnly, () => false);
   // wp-admin waits for the admin: Services hears nothing until the assistant is opened (or a host page shows the chat).
   const waits = config.surface === "wp-admin";
-  const engaged = !readOnly && (!waits || hosted || (pageAllows && asking));
+  // A host's spot may ask to wait (the Apps page's receptionist): an empty chat stays behind "Start chatting", and
+  // Services hears nothing until it's pressed. An assistant the admin already opened doesn't wait.
+  const hostWaits = useSyncExternalStore(embedStore.subscribe, embedStore.waitForStart, () => false);
+  // A spot inside a normal page (the Apps page's front desk): the chat brings its own header there.
+  const inline = useSyncExternalStore(embedStore.subscribe, embedStore.inline, () => false);
+  const [started, setStarted] = useState(false);
+  const gated = hosted && hostWaits && !started && !(pageAllows && asking);
+  const engaged = !readOnly && (!waits || (hosted && !gated) || (pageAllows && asking));
   // A host page may hand over the agent config (the AI Agent dev server has no printed one).
   const hostAgent = useSyncExternalStore(embedStore.subscribe, embedStore.agent, () => undefined);
   const assistant = useAssistant(config, strings.ask_error, apps, agent ?? hostAgent, engaged, !readOnly);
+  // A conversation kept from before the reload goes on without asking again.
+  const waiting = gated && assistant.messages.length === 0;
+  useEffect(() => {
+    if (gated && assistant.messages.length > 0) setStarted(true);
+  }, [gated, assistant.messages.length]);
   // The website asks /status before showing anything; wp-admin reads it from the usage (null until that answers).
   const statusOn = useAvailability(waits || readOnly ? null : `${config.url}/status`);
   const serviceOn = waits ? (assistant.usage?.available === false ? false : null) : statusOn;
@@ -88,9 +101,21 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       <ThemeProvider theme={theme}>
         {settings}
         {host &&
+          waiting &&
+          createPortal(
+            <StartChat
+              onStart={() => setStarted(true)}
+              agentUrl="https://reinventwp.com/ai-agent?utm_source=wp_admin&utm_medium=plugin_ui&utm_campaign=reinventwp_assistant&utm_content=reception"
+            />,
+            host,
+          )}
+        {host &&
+          !waiting &&
           createPortal(
             <AssistantPanel
               embedded
+              inline={inline}
+              onOpenSettings={inline ? () => setSettingsOpen(true) : undefined}
               readOnly={readOnly}
               apps={apps}
               config={config}

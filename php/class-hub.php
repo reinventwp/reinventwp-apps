@@ -30,7 +30,7 @@ class {{CLASS}} {
 	/**
 	 * Bump when the menu or dashboard changes; the highest version wins.
 	 */
-	const HUB_VERSION = '2.6.2';
+	const HUB_VERSION = '2.7.0';
 
 	/**
 	 * Top-level menu slug shared by all Reinvent WP plugins.
@@ -750,6 +750,9 @@ class {{CLASS}} {
 			// returns true here (Text to Speech: its Freemius licence), and the offer stays hidden.
 			'show_suite'  => ! apply_filters( 'reinventwp_hub_has_paid_license', false ),
 			'suite_pass'  => self::suite_pass(),
+			// For the welcome and the summary; they stay on the page.
+			'user_name'   => (string) wp_get_current_user()->display_name,
+			'site_name'   => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
 		);
 		wp_add_inline_script( 'reinventwp-apps', 'window.reinventwpApps = ' . wp_json_encode( $data ) . ';', 'before' );
 	}

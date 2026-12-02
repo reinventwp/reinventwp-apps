@@ -3,11 +3,16 @@
  * AI Agent plugin's admin page (a Claude-style app with its own sidebar) uses it for its chat view,
  * so the chat, its welcome and its agent loop are the same code everywhere.
  *
- *   window.reinventwpBotApi.mount(element, { agent?, readOnly? })  // draws the chat into element; returns an unmount function.
+ *   window.reinventwpBotApi.mount(element, { agent?, readOnly?, waitForStart?, inline? })  // draws the chat into element; returns an unmount function.
  *                                                      // `agent` (tools, run, chats, nonce) is used when the page has no
  *                                                      // window.reinventwpBotAgent (the AI Agent dev server).
  *                                                      // `readOnly`: a conversation to read (reinventwp.com's chat log):
  *                                                      // no input, no request to Services, nothing saved in the browser.
+ *                                                      // `waitForStart`: an empty chat first shows a welcome with a
+ *                                                      // "Start chatting" button, and Services hears nothing until the
+ *                                                      // admin presses it (the Apps page's receptionist).
+ *                                                      // `inline`: the element is a spot inside a normal page: after
+ *                                                      // unmount the floating assistant shows again.
  *   window.reinventwpBotApi.newChat()                  // starts a new conversation (the host's "New chat")
  *   window.reinventwpBotApi.openChat(id)               // opens a chat saved in WordPress (AI Agent)
  *   window.reinventwpBotApi.load(messages)             // shows a conversation the host has
@@ -17,7 +22,8 @@
  *                                                      // (e.g. read and change its settings); returns an unregister function
  *
  * bot.js may load before or after the host app, so it also fires "reinventwp-bot:ready" on window
- * once the API exists. After a host has mounted once, the floating ask bar stays hidden on that page.
+ * once the API exists. After a host has mounted once, the floating ask bar stays hidden on that page (unless it
+ * mounted `inline`: then the floating assistant is back whenever the spot is unmounted).
  */
 
 import type { BotAgentConfig, BotPage, PageTool } from "./types";
@@ -34,8 +40,17 @@ export interface BotEmbedChange {
   savedAt: number;
 }
 
+export interface BotMountOptions {
+  agent?: BotAgentConfig;
+  readOnly?: boolean;
+  /** An empty chat waits behind a "Start chatting" button; nothing is asked of Services before it. */
+  waitForStart?: boolean;
+  /** A spot inside a normal page (not a host app): unmounting gives the floating assistant back. */
+  inline?: boolean;
+}
+
 export interface BotEmbedApi {
-  mount: (element: HTMLElement, options?: { agent?: BotAgentConfig; readOnly?: boolean }) => () => void;
+  mount: (element: HTMLElement, options?: BotMountOptions) => () => void;
   newChat: () => void;
   openChat: (id: number) => void;
   load: (messages: unknown[]) => void;
@@ -56,6 +71,10 @@ let host: HTMLElement | null = null;
 let hosted = false;
 /** The host only shows conversations (load); nothing can be asked. */
 let readOnly = false;
+/** The host wants an empty chat to wait behind "Start chatting". */
+let waitForStart = false;
+/** The host is a spot inside a normal page: once it unmounts, the page counts as not hosted again. */
+let inline = false;
 /**
  * The last conversation a host loaded, handed to the chat when it subscribes: the API exists as soon as bot.js runs,
  * but the chat subscribes a moment later, so a load() in between would be lost.
@@ -75,6 +94,7 @@ const pages = new Set<BotPage>();
 const setHost = (element: HTMLElement | null) => {
   host = element;
   if (element) hosted = true;
+  else if (inline) hosted = false;
   hostListeners.forEach((listener) => listener());
 };
 
@@ -87,6 +107,10 @@ export const embedStore = {
   agent: () => hostAgent,
   /** True while a host that only shows conversations is mounted. */
   readOnly: () => readOnly,
+  /** True while the mounted host wants an empty chat to wait behind "Start chatting". */
+  waitForStart: () => waitForStart,
+  /** True while the chat sits in a spot of a normal page: it then keeps its own header. */
+  inline: () => inline,
   /** The tools the open admin pages give the assistant (names already carry the plugin's slug). */
   pageTools(): PageTool[] {
     return Array.from(pages).flatMap((page) => page.tools);
@@ -134,12 +158,16 @@ export function installEmbedApi(): void {
     mount(element, options) {
       if (options?.agent && !window.reinventwpBotAgent) hostAgent = options.agent;
       readOnly = options?.readOnly === true;
+      waitForStart = options?.waitForStart === true && !readOnly;
+      inline = options?.inline === true;
       setHost(element);
       return () => {
         if (host !== element) return;
         readOnly = false;
+        waitForStart = false;
         lastLoad = null;
         setHost(null);
+        inline = false;
       };
     },
     newChat() {

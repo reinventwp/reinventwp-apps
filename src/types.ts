@@ -43,6 +43,10 @@ export interface HubData {
   show_suite?: boolean;
   /** The site's Suite Pass (from reinventwp_suite_pass), or null/missing when it has none. */
   suite_pass?: SuitePass | null;
+  /** The signed-in admin's display name, for the welcome (hub 2.7.0+). Never leaves the page. */
+  user_name?: string;
+  /** The site's title, for the welcome and the summary (hub 2.7.0+). */
+  site_name?: string;
 }
 
 /** A Suite Pass on this site: when it ends (null: no end date) and how many sites it covers. */

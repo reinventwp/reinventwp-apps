@@ -28,4 +28,25 @@ describe("embed API for host pages", () => {
     embedStore.onLoad((messages) => late.push(messages))();
     expect(late).toEqual([]);
   });
+
+  it("waits behind Start only while such a host is mounted, and an inline spot gives the floating assistant back", () => {
+    const api = window.reinventwpBotApi!;
+    const spot = {} as HTMLElement;
+    const unmount = api.mount(spot, { waitForStart: true, inline: true });
+    expect(embedStore.host()).toBe(spot);
+    expect(embedStore.hosted()).toBe(true);
+    expect(embedStore.waitForStart()).toBe(true);
+    expect(embedStore.inline()).toBe(true);
+    unmount();
+    expect(embedStore.host()).toBeNull();
+    expect(embedStore.waitForStart()).toBe(false);
+    // The spot scrolled away: the page is a normal page again.
+    expect(embedStore.hosted()).toBe(false);
+    expect(embedStore.inline()).toBe(false);
+
+    // A host app (AI Agent's admin) keeps the floating assistant away for good.
+    const app = {} as HTMLElement;
+    api.mount(app)();
+    expect(embedStore.hosted()).toBe(true);
+  });
 });

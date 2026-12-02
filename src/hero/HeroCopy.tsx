@@ -8,10 +8,18 @@ interface HeroCopyProps {
   real: boolean
   /** Fade between colours when they change (the 3D hero keeps one copy for every scene). */
   fade?: boolean
+  /** Other words than the homepage's (the Apps page's intro). */
+  words?: HeroWords
+}
+
+/** A headline and the line under it. */
+export interface HeroWords {
+  heading: string
+  line: string
 }
 
 /** The headline and company line, in one scene's colours. */
-export default function HeroCopy({ title, text, real, fade = false }: HeroCopyProps) {
+export default function HeroCopy({ title, text, real, fade = false, words }: HeroCopyProps) {
   const transition = fade ? 'color 900ms ease' : undefined
 
   return (
@@ -32,10 +40,10 @@ export default function HeroCopy({ title, text, real, fade = false }: HeroCopyPr
           transition,
         }}
       >
-        Enhance your boring website with the latest web technology.
+        {words?.heading ?? 'Enhance your boring website with the latest web technology.'}
       </Typography>
       <Typography component="p" sx={{ color: text, fontSize: { xs: '1.08rem', md: '1.2rem' }, lineHeight: 1.55, maxWidth: '58ch', mt: 3, mx: 'auto', textWrap: 'pretty', transition }}>
-        Reinvent WP creates high-quality WordPress plugins with clean design and blazing-fast performance.
+        {words?.line ?? 'Reinvent WP creates high-quality WordPress plugins with clean design and blazing-fast performance.'}
       </Typography>
     </Box>
   )

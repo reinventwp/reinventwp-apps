@@ -12,3 +12,11 @@ foreach ( array( 'reinventwp-apps', 'reinventwp-bot' ) as $handle ) {
 	$before = wp_scripts()->get_data( $handle, 'before' );
 	echo is_array( $before ) ? $before[1] . "\n" : '';
 }
+// The site's plugins carry the last built hub class. Until a build copies a newer one into them, add the fields it
+// would print (hub 2.7.0: the names for the welcome), so the dev page shows them.
+echo 'window.reinventwpApps = Object.assign( ' . wp_json_encode(
+	array(
+		'user_name' => (string) wp_get_current_user()->display_name,
+		'site_name' => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
+	)
+) . ', window.reinventwpApps );' . "\n";

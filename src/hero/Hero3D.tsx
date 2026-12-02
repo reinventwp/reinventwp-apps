@@ -1,7 +1,7 @@
 // Copied from reinventwp-next src/content/HomePage/sections/hero/Hero3D.tsx (the homepage hero); keep the two in step.
 import { Box } from '@mui/material'
 import { lazy, type PointerEvent, Suspense, useEffect, useRef, useState } from 'react'
-import HeroCopy from './HeroCopy'
+import HeroCopy, { type HeroWords } from './HeroCopy'
 import story from './story'
 
 // The website loads it with next/dynamic; React.lazy does the same here (three.js only loads when 3D is used).
@@ -30,10 +30,12 @@ interface Hero3DProps {
   scene: number
   /** Told true once the 3D hero fully covers what is under it, and false when it goes away. */
   onCovered: (covered: boolean) => void
+  /** Other words than the homepage's. */
+  words?: HeroWords
 }
 
 /** The story as a 3D diorama over painted skies, with one copy whose colours follow the scene. Desktop only. */
-export default function Hero3D({ scene, onCovered }: Hero3DProps) {
+export default function Hero3D({ scene, onCovered, words }: Hero3DProps) {
   const [ready, setReady] = useState(false)
   const [covered, setCovered] = useState(false)
   const pointer = useRef({ x: 0, y: 0 })
@@ -70,7 +72,7 @@ export default function Hero3D({ scene, onCovered }: Hero3DProps) {
 
       {/* Until this hero covers the page, the heading under it is the real one. */}
       <Box aria-hidden={!covered} sx={{ pointerEvents: 'none', position: 'relative' }}>
-        <HeroCopy fade real={covered} text={text} title={title} />
+        <HeroCopy fade real={covered} text={text} title={title} words={words} />
       </Box>
     </Box>
   )
