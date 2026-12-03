@@ -297,12 +297,9 @@ export default function App({ data }: { data: HubData }) {
         >
           <Stack {...rise(0)} component={motion.div} direction="row" spacing={2} alignItems="flex-start" justifyContent="space-between">
             <Box sx={{ minWidth: 0 }}>
-              <Stack direction="row" alignItems="center" spacing={1.5} useFlexGap flexWrap="wrap">
-                <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 750, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
-                  {strings.dashboard_title}
-                </Typography>
-                {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
-              </Stack>
+              <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 750, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
+                {strings.dashboard_title}
+              </Typography>
               <Tooltip title={strings.catalog_hint} placement="bottom-start">
                 <Link
                   href={hubApps.siteLink(SITE_URL, "apps_hub", "dashboard_byline")}
@@ -317,7 +314,8 @@ export default function App({ data }: { data: HubData }) {
                 </Link>
               </Tooltip>
             </Box>
-            <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+            <Stack direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap" justifyContent="flex-end">
+              {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
               <Tooltip title={strings.intro_replay}>
                 <IconButton
                   aria-label={strings.intro_replay}
