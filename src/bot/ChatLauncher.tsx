@@ -10,7 +10,8 @@ interface ChatLauncherProps {
   label: string;
   restoreLabel: string;
   onOpen: () => void;
-  onRestore: () => void;
+  /** Brings the bar back; left out while the bar only stepped aside from a page control (no button then). */
+  onRestore?: () => void;
 }
 
 /**
@@ -54,27 +55,29 @@ export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRest
           <ChatRoundedIcon />
         </ButtonBase>
       </Tooltip>
-      <Tooltip title={restoreLabel} placement={tooltip}>
-        <IconButton
-          className="rwp-restore"
-          size="small"
-          aria-label={restoreLabel}
-          onClick={onRestore}
-          sx={{
-            position: "absolute",
-            top: -10,
-            [side === "left" ? "right" : "left"]: -10,
-            width: 24,
-            height: 24,
-            bgcolor: "#FFFFFF",
-            border: NEUTRAL_BORDER,
-            color: "text.secondary",
-            "&:hover": { bgcolor: "#FFFFFF", color: "primary.main" },
-          }}
-        >
-          <OpenInFullRoundedIcon sx={{ fontSize: 14 }} />
-        </IconButton>
-      </Tooltip>
+      {onRestore && (
+        <Tooltip title={restoreLabel} placement={tooltip}>
+          <IconButton
+            className="rwp-restore"
+            size="small"
+            aria-label={restoreLabel}
+            onClick={onRestore}
+            sx={{
+              position: "absolute",
+              top: -10,
+              [side === "left" ? "right" : "left"]: -10,
+              width: 24,
+              height: 24,
+              bgcolor: "#FFFFFF",
+              border: NEUTRAL_BORDER,
+              color: "text.secondary",
+              "&:hover": { bgcolor: "#FFFFFF", color: "primary.main" },
+            }}
+          >
+            <OpenInFullRoundedIcon sx={{ fontSize: 14 }} />
+          </IconButton>
+        </Tooltip>
+      )}
     </Box>
   );
 }

@@ -17,6 +17,8 @@ interface AskBarProps {
   /** Shrinks the field to a chat icon (shown on hover). */
   onMinimize: () => void;
   minimizeLabel: string;
+  /** Gets the visible bar, so Bot can tell when it would hide a page control (covers.ts). */
+  barRef?: (element: HTMLElement | null) => void;
 }
 
 const blink = keyframes`50% { opacity: 0; }`;
@@ -25,7 +27,7 @@ const blink = keyframes`50% { opacity: 0; }`;
  * The "ask" field pinned to the bottom centre of the page; it types example problems and opens the assistant panel.
  * It can be dragged elsewhere (the spot is remembered); a click without moving still opens the panel.
  */
-export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimize, minimizeLabel }: AskBarProps) {
+export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimize, minimizeLabel, barRef }: AskBarProps) {
   const { text, animated } = useTypewriter(phrases, true);
   const { dragging, transform, handlers } = useDragOffset("reinventwp-assistant-bar-offset");
 
@@ -35,6 +37,8 @@ export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimiz
     >
       <Box
         {...handlers}
+        ref={barRef}
+        data-dragging={dragging ? "true" : undefined}
         sx={{
           position: "relative",
           pointerEvents: "auto",

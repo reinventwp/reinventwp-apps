@@ -19,6 +19,7 @@ import useStoredFlag, { OPEN_KEY } from "./storedFlag";
 import usePlacement, { usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
 import { useAnchor, useShift } from "./useShift";
+import { useCoveredBar } from "./covers";
 
 /**
  * The Reinvent WP assistant on any page: the "Describe a problem…" field at the bottom centre,
@@ -63,6 +64,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const available = pageAllows && (waits ? serviceOn !== false : serviceOn === true);
   const open = pageAllows && asking && (waits || serviceOn === true);
   const anchor = useAnchor(config.shift);
+  // The bar steps aside (to the corner button) while it would hide one of the page's buttons or fields.
+  const barWanted = !hosted && available && !asking && placement === "bar";
+  const { barRef, covered } = useCoveredBar(barWanted);
   useShift(config.shift, !hosted && open && panelMode === "beside", PANEL_WIDTH + 20);
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
@@ -147,8 +151,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   return (
     <ThemeProvider theme={theme}>
       {settings}
-      {available && !asking && placement === "bar" && (
+      {barWanted && !covered && (
         <AskBar
+          barRef={barRef}
           placeholder={strings.ask}
           phrases={ASK_TYPING}
           anchor={anchor}
@@ -157,13 +162,13 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           minimizeLabel={strings.ask_minimize}
         />
       )}
-      {available && !asking && placement !== "bar" && (
+      {available && !asking && (placement !== "bar" || covered) && (
         <ChatLauncher
-          side={placement}
+          side={placement === "bar" ? "right" : placement}
           label={strings.ask_launcher}
           restoreLabel={strings.ask_restore}
           onOpen={() => setAsking(true)}
-          onRestore={() => setPlacement("bar")}
+          onRestore={placement === "bar" ? undefined : () => setPlacement("bar")}
         />
       )}
       {open && (
