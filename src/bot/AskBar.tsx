@@ -29,7 +29,7 @@ const blink = keyframes`50% { opacity: 0; }`;
  */
 export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimize, minimizeLabel, barRef }: AskBarProps) {
   const { text, animated } = useTypewriter(phrases, true);
-  const { dragging, transform, handlers } = useDragOffset("reinventwp-assistant-bar-offset");
+  const { dragging, transform, handlers } = useDragOffset("reinventwp-assistant-bar-offset", barRef);
 
   return (
     <Box
@@ -37,7 +37,6 @@ export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimiz
     >
       <Box
         {...handlers}
-        ref={barRef}
         data-dragging={dragging ? "true" : undefined}
         sx={{
           position: "relative",

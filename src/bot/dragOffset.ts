@@ -97,8 +97,17 @@ interface DragState {
  * Lets the user drag an element; a press that barely moves stays a click. The offset is remembered per `key` in
  * this browser and kept on screen when the window shrinks. Spread `handlers` on the element and use `transform`.
  */
-export function useDragOffset(key: string) {
+export function useDragOffset(key: string, onElement?: (element: HTMLElement | null) => void) {
   const ref = useRef<HTMLDivElement | null>(null);
+  // One ref for the drag and for the caller (covers.ts watches the same element). A second `ref` prop after the
+  // spread handlers would replace this one and stop the drag (hub 2.7.1).
+  const setRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      ref.current = element;
+      onElement?.(element);
+    },
+    [onElement],
+  );
   const drag = useRef<DragState | null>(null);
   const swallowClick = useRef(false);
   const [offset, setOffset] = useState<Offset>(() => readOffset(browserStorage(), key));
@@ -109,16 +118,27 @@ export function useDragOffset(key: string) {
     setOffset(readOffset(browserStorage(), key));
   }, [key]);
 
-  // Keep it on screen when the window gets smaller.
+  // Keep it on screen: at once when it appears (a bar coming back after stepping aside, covers.ts), and when the window
+  // gets smaller, one frame after the resize, once a bar that follows the page's content (useAnchor) has moved; measured
+  // at once, its old spot pushed it off screen (1280 → 390: left -456). Never dragged, it sits where its anchor puts
+  // it, which is always on screen.
   useEffect(() => {
-    const keepVisible = () => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
       const rect = ref.current?.getBoundingClientRect();
       if (!rect) return;
-      setOffset((current) => clampOffset(current, dragLimits(rect, current, viewport())));
+      setOffset((current) => (current.dx || current.dy ? clampOffset(current, dragLimits(rect, current, viewport())) : current));
     };
-    keepVisible();
+    const keepVisible = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
     window.addEventListener("resize", keepVisible);
-    return () => window.removeEventListener("resize", keepVisible);
+    return () => {
+      window.removeEventListener("resize", keepVisible);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [key]);
 
   const onPointerDown = useCallback(
@@ -171,6 +191,6 @@ export function useDragOffset(key: string) {
   return {
     dragging,
     transform: offset.dx || offset.dy ? `translate(${offset.dx}px, ${offset.dy}px)` : undefined,
-    handlers: { ref, onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onClickCapture },
+    handlers: { ref: setRef, onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onClickCapture },
   };
 }

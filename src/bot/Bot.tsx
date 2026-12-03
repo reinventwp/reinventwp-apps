@@ -67,6 +67,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // The bar steps aside (to the corner button) while it would hide one of the page's buttons or fields.
   const barWanted = !hosted && available && !asking && placement === "bar";
   const { barRef, covered } = useCoveredBar(barWanted);
+  // The round chat button steps aside too: it hides while it would cover a page control (2.7.2).
+  const launcherWanted = available && !asking && (placement !== "bar" || covered);
+  const { barRef: launcherRef, covered: launcherCovered } = useCoveredBar(!hosted && launcherWanted);
   useShift(config.shift, !hosted && open && panelMode === "beside", PANEL_WIDTH + 20);
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
@@ -162,8 +165,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           minimizeLabel={strings.ask_minimize}
         />
       )}
-      {available && !asking && (placement !== "bar" || covered) && (
+      {launcherWanted && !launcherCovered && (
         <ChatLauncher
+          launcherRef={launcherRef}
           side={placement === "bar" ? "right" : placement}
           label={strings.ask_launcher}
           restoreLabel={strings.ask_restore}

@@ -12,18 +12,21 @@ interface ChatLauncherProps {
   onOpen: () => void;
   /** Brings the bar back; left out while the bar only stepped aside from a page control (no button then). */
   onRestore?: () => void;
+  /** Watches the button's spot, so it hides while it would cover a page control (covers.ts). */
+  launcherRef?: (element: HTMLElement | null) => void;
 }
 
 /**
  * The minimized assistant: a chat icon in a bottom corner that opens the panel. It can be dragged elsewhere (the spot
  * is remembered per corner); a click without moving still opens the panel.
  */
-export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRestore }: ChatLauncherProps) {
+export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRestore, launcherRef }: ChatLauncherProps) {
   const tooltip = side === "left" ? "right" : "left";
-  const { dragging, transform, handlers } = useDragOffset(`reinventwp-assistant-${side}-offset`);
+  const { dragging, transform, handlers } = useDragOffset(`reinventwp-assistant-${side}-offset`, launcherRef);
   return (
     <Box
       {...handlers}
+      data-dragging={dragging ? "true" : undefined}
       sx={{
         position: "fixed",
         [side]: 20,

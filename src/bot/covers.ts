@@ -14,35 +14,63 @@ export interface Box {
   height: number;
 }
 
-/** Points to probe inside a box: the centres of a cols × rows grid. */
-export function probePoints(box: Box, cols = 6, rows = 3): Array<[number, number]> {
-  const points: Array<[number, number]> = [];
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      points.push([box.left + ((col + 0.5) * box.width) / cols, box.top + ((row + 0.5) * box.height) / rows]);
-    }
-  }
-  return points;
+/** The part two boxes share, or null when they don't overlap. */
+export function overlap(a: Box, b: Box): Box | null {
+  const left = Math.max(a.left, b.left);
+  const top = Math.max(a.top, b.top);
+  const right = Math.min(a.left + a.width, b.left + b.width);
+  const bottom = Math.min(a.top + a.height, b.top + b.height);
+  return right > left && bottom > top ? { left, top, width: right - left, height: bottom - top } : null;
 }
 
+/** The page's own controls (CONTROL_SELECTOR), never the assistant's. */
+export function pageControls(root: ParentNode = document): Element[] {
+  return Array.from(root.querySelectorAll(CONTROL_SELECTOR)).filter((element) => !element.closest(OWN_ROOT));
+}
+
+/** Where along each overlapping line the hit test probes, as fractions of the overlap's width: centre first. */
+const LINE_PROBES = [0.5, 0.25, 0.75];
+
 /**
- * Whether a page control lies under the box: at any probe point, the topmost element that isn't the assistant's own
- * is (or is inside) a control.
+ * Whether the box hides a page control (#1125, hub 2.7.2). Every control that overlaps the box counts, however small
+ * (a 16×16 icon button, a 15 px link), when it is really drawn there: at the centre of the overlap the topmost element
+ * that isn't the assistant's own is the control or inside it. A link that wraps is tested line by line
+ * (getClientRects): the centre of its whole box can fall in the gap between two lines. Each line is probed at a few
+ * points (LINE_PROBES), so a spot drawn over by something else doesn't hide the rest of the line. A control behind a
+ * dialog, or clipped away by a scrolling box, doesn't count. Replaces 2.7.1's 6×3 grid of probe points, which small
+ * controls fell between.
  */
-export function coversControl(box: Box, elementsAt: (x: number, y: number) => Element[]): boolean {
-  return probePoints(box).some(([x, y]) => {
-    const below = elementsAt(x, y).find((element) => !element.closest(OWN_ROOT));
-    return Boolean(below?.closest(CONTROL_SELECTOR));
+export function coversControl(box: Box, controls: Element[], elementsAt: (x: number, y: number) => Element[]): boolean {
+  return controls.some((control) => {
+    const lines = Array.from(control.getClientRects?.() ?? []);
+    const parts = lines.length > 0 ? lines : [control.getBoundingClientRect()];
+    return parts.some((rect) => {
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const shared = overlap(box, { left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      if (!shared) return false;
+      // A few points across the line: its centre, then a quarter in from each end.
+      const y = shared.top + shared.height / 2;
+      return LINE_PROBES.some((fraction) => {
+        const below = elementsAt(shared.left + shared.width * fraction, y).find((element) => !element.closest(OWN_ROOT));
+        return Boolean(below && (below === control || control.contains(below)));
+      });
+    });
   });
+}
+
+/** Whether the box hides one of the document's controls right now. */
+function coversPageControl(box: Box): boolean {
+  return coversControl(box, pageControls(), (x, y) => document.elementsFromPoint(x, y));
 }
 
 /** How long the spot must stay free before the bar comes back, so it doesn't flash in the gap between two rows. */
 export const RETURN_DELAY_MS = 600;
 
 /**
- * The ask bar steps aside while it would hide one of the page's buttons or fields (#1125): `covered` turns true and
- * the small chat button shows in the corner instead, until scrolling or resizing frees the spot again. The admin's
- * chosen placement stays as it is. Attach `barRef` to the visible bar; its last spot is kept while it's hidden.
+ * The closed assistant steps aside while it would hide one of the page's buttons or fields (#1125): `covered` turns
+ * true until scrolling or resizing frees the spot again. The ask bar then gives way to the small chat button; the chat
+ * button itself hides (2.7.2). The admin's chosen placement stays as it is. Attach `barRef` to the visible element; its
+ * last spot is kept while it's hidden.
  */
 export function useCoveredBar(active: boolean): { barRef: (element: HTMLElement | null) => void; covered: boolean } {
   const [covered, setCoveredState] = useState(false);
@@ -69,7 +97,7 @@ export function useCoveredBar(active: boolean): { barRef: (element: HTMLElement 
       returnTimer.current = window.setTimeout(() => {
         returnTimer.current = 0;
         const box = lastBox.current;
-        if (box && coversControl(box, (x, y) => document.elementsFromPoint(x, y))) return;
+        if (box && coversPageControl(box)) return;
         isCovered.current = false;
         setCoveredState(false);
       }, RETURN_DELAY_MS);
@@ -86,7 +114,7 @@ export function useCoveredBar(active: boolean): { barRef: (element: HTMLElement 
       if (rect.width > 0 && rect.height > 0) lastBox.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
     }
     if (!lastBox.current || typeof document.elementsFromPoint !== "function") return;
-    setCovered(coversControl(lastBox.current, (x, y) => document.elementsFromPoint(x, y)));
+    setCovered(coversPageControl(lastBox.current));
   }, [setCovered]);
 
   const barRef = useCallback(
