@@ -449,13 +449,13 @@ export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: H
  * tools it's sent) and then the app's own, up to MAX_TOOLS. Null when the app has no tools.
  */
 export function pickedTools(tools: AgentTool[], app: unknown, steps: AgentStep[], question = ""): AgentTool[] | null {
-  const own = rankTools(
-    tools.filter((tool) => toolApp(tool.name) === app),
-    question,
-  );
-  if (!own.length) return null;
+  const mine = tools.filter((tool) => toolApp(tool.name) === app);
+  if (!mine.length) return null;
   const used = tools.filter((tool) => steps.some((step) => step.name === tool.name));
-  return [...used, ...own.filter((tool) => !used.includes(tool))].slice(0, MAX_TOOLS);
+  const rest = mine.filter((tool) => !used.includes(tool));
+  // Only an app with more tools than fit is ranked by the question; otherwise the list keeps its own order.
+  const own = mine.length > MAX_TOOLS ? rankTools(rest, question) : rest;
+  return [...used, ...own].slice(0, MAX_TOOLS);
 }
 
 export interface AgentLoop {
