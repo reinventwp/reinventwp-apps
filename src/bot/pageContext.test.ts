@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTROLS_MAX, clip, htmlText, isSecretField, pickControls, type PageControl } from "./pageContext";
+import { CONTROLS_MAX, PAGE_TEXT_MAX, POST_CONTENT_MAX, clip, htmlText, isSecretField, pickControls, postContent, type PageControl } from "./pageContext";
 
 describe("isSecretField", () => {
   it("skips password fields and anything named like a secret", () => {
@@ -42,6 +42,23 @@ describe("htmlText", () => {
   it("turns post HTML into plain text", () => {
     expect(clip(htmlText("<!-- wp:paragraph --><p>Hello <strong>world</strong></p><!-- /wp:paragraph -->"), 100)).toBe("Hello world");
     expect(htmlText("")).toBe("");
+  });
+});
+
+describe("postContent", () => {
+  it("sends a long post whole, apart from the page text's budget", () => {
+    const words = "word ".repeat(2000).trim(); // 9,999 characters, like a 1,600-word post
+    const post = postContent(`<p>${words}</p>`);
+    expect(POST_CONTENT_MAX).toBeGreaterThan(PAGE_TEXT_MAX);
+    expect(post.content).toBe(words);
+    expect(post.length).toBe(words.length);
+  });
+
+  it("cuts past POST_CONTENT_MAX and keeps the whole length, so the cut can be told", () => {
+    const post = postContent(`<p>${"a".repeat(POST_CONTENT_MAX + 500)}</p>`);
+    expect(post.content).toHaveLength(POST_CONTENT_MAX);
+    expect(post.content.endsWith("…")).toBe(true);
+    expect(post.length).toBe(POST_CONTENT_MAX + 500);
   });
 });
 

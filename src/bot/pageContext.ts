@@ -22,8 +22,10 @@ export interface PagePost {
   type: string;
   title: string;
   status: string;
-  /** The content as plain text, trimmed to POST_CONTENT_MAX. */
+  /** The whole content as plain text, up to POST_CONTENT_MAX (apart from the page text's budget). */
   content: string;
+  /** Characters of the whole content; more than content's length when it was cut. */
+  length: number;
 }
 
 export interface PageContext {
@@ -39,7 +41,7 @@ export interface PageContext {
 }
 
 export const PAGE_TEXT_MAX = 4000;
-export const POST_CONTENT_MAX = 6000;
+export const POST_CONTENT_MAX = 30000;
 export const CONTROLS_MAX = 60;
 export const LABEL_MAX = 80;
 export const VALUE_MAX = 200;
@@ -106,6 +108,12 @@ function screenOf(win: Win): string {
   return type && !now.includes(type) ? `${now} (${type})` : now;
 }
 
+/** A post's content as plain text, cut at POST_CONTENT_MAX, with the whole length so a cut can be told. */
+export function postContent(html: string): Pick<PagePost, "content" | "length"> {
+  const whole = htmlText(html).replace(/\s+/g, " ").trim();
+  return { content: clip(whole, POST_CONTENT_MAX), length: whole.length };
+}
+
 /** The post open in the block editor, from its data store. */
 function blockEditorPost(win: Win): PagePost | undefined {
   const editor = win.wp?.data?.select?.("core/editor");
@@ -118,7 +126,7 @@ function blockEditorPost(win: Win): PagePost | undefined {
     type: String(editor.getCurrentPostType?.() ?? ""),
     title: clip(String(attr("title") ?? ""), 300),
     status: String(attr("status") ?? ""),
-    content: clip(htmlText(content), POST_CONTENT_MAX),
+    ...postContent(content),
   };
 }
 
@@ -134,7 +142,7 @@ function classicEditorPost(doc: Document, win: Win): PagePost | undefined {
     type: value("#post_type"),
     title: clip(value("#title"), 300),
     status: value("#original_post_status") || value("#hidden_post_status"),
-    content: clip(htmlText(html), POST_CONTENT_MAX),
+    ...postContent(html),
   };
 }
 
