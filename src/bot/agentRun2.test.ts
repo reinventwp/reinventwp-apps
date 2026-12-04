@@ -18,6 +18,8 @@ describe("REST API steps in words", () => {
     expect(restLine(rest("POST", "/wp/v2/settings", {}))?.done).toBe("Changed the settings");
     expect(restLine(rest("GET", "/wp/v2/users/me", { id: 1, name: "Demo" }))?.done).toBe("Read your profile");
     expect(restLine(rest("GET", "/rank-math/v1/whatever", {}))?.done).toBe("Read site data");
+    // The read-only twin has no method: always a read.
+    expect(restLine({ id: "r", name: "wordpress/read-api-function", input: { route: "/wp/v2/posts?_fields=id,title" }, result: [{ id: 1 }, { id: 2 }, { id: 3 }] })?.done).toBe("Read 3 posts");
   });
 
   it("says what was declined, and keeps a failed call's error", () => {
@@ -159,14 +161,15 @@ describe("No app-picker round (speed plan item 2)", () => {
   const PLUGINS = tool("wordpress/wp-list-plugins", "List plugins");
   const UPDATES = tool("wordpress/wp-list-updates", "List updates");
   const REST_API = tool(REST_TOOL, "Run API Function");
+  const READ_API = tool("wordpress/read-api-function", "Read through the REST API");
   const OFF = tool("wordpress/wp-off", "Plugins off", true);
   const others = Array.from({ length: 10 }, (_, i) => tool(`reinvent-watermark/tool-${i}`, `Watermark ${i}`));
-  const ALL = [...wp, PLUGINS, UPDATES, REST_API, OFF, ...others];
+  const ALL = [...wp, PLUGINS, UPDATES, REST_API, READ_API, OFF, ...others];
 
   it("fills the first request from the open WordPress screen, best match first, with the REST tool and the picker", () => {
     const sent = firstTools(ALL, [], [], "which plugins have updates?", "plugins");
     expect(sent).toHaveLength(MAX_TOOLS);
-    expect(sent.slice(0, 3).map((item) => item.name).sort()).toEqual([REST_TOOL, PLUGINS.name, UPDATES.name].sort());
+    expect(sent.slice(0, 4).map((item) => item.name).sort()).toEqual([READ_API.name, REST_TOOL, PLUGINS.name, UPDATES.name].sort());
     expect(sent.map((item) => item.name)).not.toContain(OFF.name);
     expect(sent.slice(-1)[0].name).toBe(APP_PICKER);
     expect(screenApp("edit (post)")).toBe("wordpress");

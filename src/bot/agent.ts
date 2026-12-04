@@ -707,6 +707,8 @@ export function matchingTools(tools: AgentTool[], question = "", max = FIRST_MAT
 
 /** The REST API tool: reads and changes anything the REST API reaches, so it's sent whenever WordPress' tools are. */
 export const REST_TOOL = "wordpress/run-api-function";
+/** Its read-only twin (AI Agent 1.1.0): GET only, sent as a read, so reads are never described as changes. */
+export const REST_READ_TOOL = "wordpress/read-api-function";
 
 /** WordPress' own admin screens ("edit (post)", "upload", "plugins"…): their questions are mostly about WordPress itself. */
 const WP_SCREENS = /^(index|dashboard|edit|post|post-new|upload|media-new|edit-comments|comment|users|user-new|user-edit|profile|plugins|plugin-install|themes|theme-install|update-core|tools|site-health|import|export|edit-tags|term|nav-menus|widgets|options|options-[a-z]+)$/;
@@ -731,7 +733,7 @@ export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: H
   add(tools.filter((tool) => pageTools.includes(tool.name)));
   add(matchingTools(tools, question));
   const app = screenApp(screen);
-  if (app === "wordpress" || picked.some((tool) => toolApp(tool.name) === "wordpress")) add(tools.filter((tool) => tool.name === REST_TOOL));
+  if (app === "wordpress" || picked.some((tool) => toolApp(tool.name) === "wordpress")) add([REST_READ_TOOL, REST_TOOL].map((name) => tools.find((tool) => tool.name === name)).filter((tool): tool is AgentTool => Boolean(tool)));
   if (app) add(rankTools(tools.filter((tool) => toolApp(tool.name) === app && !tool.off), question));
   return [...picked, appPicker(tools, apps)];
 }
