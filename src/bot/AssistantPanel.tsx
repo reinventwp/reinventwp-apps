@@ -51,7 +51,7 @@ import { agentLink } from "./agentLink";
 import { HANDLE_CURSOR, HANDLES, useFloatingPanel, type Handle } from "./floating";
 import type { HubApp } from "../types";
 import type { BotConfig } from "./types";
-import type { AssistantSource, AssistantSuggestion, ChatMessage } from "./useAssistant";
+import type { AssistantSource, AssistantSuggestion, ChatMessage, LiveReply } from "./useAssistant";
 
 /** Width of the panel on wide screens; the page makes room for it. */
 export const PANEL_WIDTH = 400;
@@ -84,6 +84,14 @@ const EMBEDDED_SX = {
 /** Embedded, the composer sits in a centred column at most 760px wide, in line with the conversation. */
 const COLUMN_PADDING = { xs: 2, sm: "max(16px, calc((100% - 760px) / 2))" } as const;
 
+/** Services' live stage in words. */
+function stageText(stage: string): string {
+  if (stage === "docs") return strings.ask_stage_docs;
+  if (stage === "search_website") return strings.ask_stage_website;
+  if (stage === "search_settings") return strings.ask_stage_settings;
+  return strings.ask_thinking;
+}
+
 interface AssistantPanelProps {
   apps: HubApp[];
   /** Where the bot runs; the feedback form reads its address and prefills from it. */
@@ -94,6 +102,8 @@ interface AssistantPanelProps {
   loading: boolean;
   /** The site tool running now, shown while waiting. */
   running: string | null;
+  /** The reply while Services writes it: its stage and the answer so far (streamed replies only). */
+  live?: LiveReply;
   /** The admin's answer on an Approve card. */
   onApprove: (approved: boolean) => void;
   onSend: (text: string, images: PreparedImage[], file: PreparedFile | null) => void;
@@ -367,6 +377,7 @@ export default function AssistantPanel({
   messages,
   loading,
   running,
+  live,
   onApprove,
   onSend,
   onReset,
@@ -416,6 +427,12 @@ export default function AssistantPanel({
   // Reply to part of an answer (quote.ts): selecting text in an answer shows a Reply button above the selection.
   const listRef = useRef<HTMLDivElement>(null);
   const [quote, setQuote] = useState("");
+  // A streamed answer grows at the bottom: follow it while the admin is down there, not when they scrolled up to read.
+  const liveText = live?.text ?? "";
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && liveText && list.scrollHeight - list.scrollTop - list.clientHeight < 160) list.scrollTop = list.scrollHeight;
+  }, [liveText]);
   const [replyTip, setReplyTip] = useState<{ text: string; x: number; y: number } | null>(null);
   useEffect(() => {
     const list = listRef.current;
@@ -763,18 +780,26 @@ export default function AssistantPanel({
             {strings.ask_offline}
           </Typography>
         )}
-        {loading && !last?.approval && (
-          // While tools run: the one running, or "Thinking…" while Services decides the next step.
-          <ThinkingIndicator
-            key={running ?? (last?.working ? "working" : "asking")}
-            steps={
-              running
-                ? [`${running}…`]
-                : last?.working
-                  ? [strings.ask_thinking]
-                  : thinkingSteps({ image: Boolean(last?.images?.length), file: Boolean(last?.file), wpAdmin: surface === "wp-admin" })
-            }
-          />
+        {loading && !last?.approval && live?.text && !running ? (
+          // The answer as Services writes it; the finished answer replaces it.
+          <AnswerMarkdown text={live.text} />
+        ) : (
+          loading &&
+          !last?.approval && (
+            // While tools run: the one running; else Services' live stage; else "Thinking…" while it decides the next step.
+            <ThinkingIndicator
+              key={running ?? live?.stage ?? (last?.working ? "working" : "asking")}
+              steps={
+                running
+                  ? [`${running}…`]
+                  : live?.stage
+                    ? [stageText(live.stage)]
+                    : last?.working
+                      ? [strings.ask_thinking]
+                      : thinkingSteps({ image: Boolean(last?.images?.length), file: Boolean(last?.file), wpAdmin: surface === "wp-admin" })
+              }
+            />
+          )
         )}
         <div ref={endRef} />
       </Stack>

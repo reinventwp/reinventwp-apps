@@ -178,12 +178,12 @@ describe("where a question goes", () => {
     const agent = { ...AGENT, ask: "/wp-json/ai-agent/v1/bot/ask" };
     expect(askRequest(SERVICES, agent, body)).toEqual([
       agent.ask,
-      { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-WP-Nonce": "abc123" }, body },
+      { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "text/event-stream, application/json", "X-WP-Nonce": "abc123" }, body },
     ]);
   });
 
   it("goes straight to Services without an agent config or without ask", () => {
-    const direct = [SERVICES, { method: "POST", headers: { "Content-Type": "application/json" }, body }];
+    const direct = [SERVICES, { method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream, application/json" }, body }];
     expect(askRequest(SERVICES, undefined, body)).toEqual(direct);
     expect(askRequest(SERVICES, AGENT, body)).toEqual(direct);
   });

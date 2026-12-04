@@ -495,10 +495,12 @@ export function questionBody({ question, history, images = [], file, surface, pa
  * reaches Services signed by the site's Suite Pass), else straight to Services. The body is the same either way.
  */
 export function askRequest(servicesUrl: string, agent: BotAgentConfig | undefined, body: string): [string, RequestInit] {
+  // Asks for the reply as it is written (askStream.ts); servers that don't stream answer JSON as before.
+  const accept = "text/event-stream, application/json";
   if (agent?.ask) {
-    return [agent.ask, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-WP-Nonce": agent.nonce }, body }];
+    return [agent.ask, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: accept, "X-WP-Nonce": agent.nonce }, body }];
   }
-  return [servicesUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body }];
+  return [servicesUrl, { method: "POST", headers: { "Content-Type": "application/json", Accept: accept }, body }];
 }
 
 /**

@@ -27,6 +27,7 @@ import { fileSummary, type PreparedFile } from "./textFile";
 import { newChat, questionSession } from "./visitor";
 import { fetchUsage, readUsage, type AssistantUsage } from "./usage";
 import { embedStore } from "./embed";
+import { readAskReply } from "./askStream";
 import { pageLabel, safePageContext } from "./pageContext";
 import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig, PageTool } from "./types";
 
@@ -104,6 +105,14 @@ export interface ChatMessage {
   /** A change waiting for the admin's Approve or Decline, or ("turn_on") a switched-off tool waiting for Turn it on. */
   approval?: { id: string; text: string; kind?: "approve" | "turn_on" };
 }
+
+/** The reply while it is written: Services' stage ("docs", "model"…) and the answer's words so far. */
+export interface LiveReply {
+  stage: string | null;
+  text: string;
+}
+
+const NO_LIVE: LiveReply = { stage: null, text: "" };
 
 const STORAGE_KEY = "reinventwp_apps_assistant";
 /** The saved chat (AI Agent) this tab's conversation belongs to, so a reload keeps saving into it. */
@@ -203,6 +212,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
   const [loading, setLoading] = useState(false);
   /** The tool running now ("List unused media"), shown while waiting. */
   const [running, setRunning] = useState<string | null>(null);
+  // The reply as it is written (askStream.ts): the live stage and the answer's words so far.
+  const [live, setLive] = useState<LiveReply>(NO_LIVE);
   const approvalRef = useRef<((approved: boolean) => void) | null>(null);
   // Tools never run on reinventwp.com.
   const agent = surface === "wp-admin" ? agentConfig : undefined;
@@ -336,8 +347,17 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
             }),
           ),
         );
-        const response = await fetch(askUrl, init);
-        const body = await response.json().catch(() => null);
+        setLive(NO_LIVE);
+        const reply = await readAskReply(await fetch(askUrl, init), {
+          stage: (stage) => setLive((current) => ({ ...current, stage })),
+          delta: (text) => setLive((current) => ({ ...current, text: current.text + text })),
+          reset: () => setLive((current) => ({ ...current, text: "" })),
+        }).catch(() => {
+          throw new Error(errorText);
+        });
+        setLive(NO_LIVE);
+        const response = { ok: reply.ok, status: reply.status };
+        const body = reply.body;
         if (!response.ok || !body?.data) {
           // A refused question (the limit) changes nothing, but the ring should show why.
           if (response.status === 429) refreshUsage();
@@ -410,6 +430,7 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       } finally {
         approvalRef.current = null;
         setRunning(null);
+        setLive(NO_LIVE);
         setLoading(false);
       }
     },
@@ -459,5 +480,5 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
     setMessages((current) => current.map((message, at) => (at === index ? { ...message, feedbackSent: true } : message)));
   }, []);
 
-  return { messages, loading, running, send, reset, loadSaved, openChat, chats, chatId, savedAt, markFeedbackSent, answerApproval, usage };
+  return { messages, loading, running, live, send, reset, loadSaved, openChat, chats, chatId, savedAt, markFeedbackSent, answerApproval, usage };
 }

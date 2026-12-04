@@ -133,6 +133,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
               messages={assistant.messages}
               loading={assistant.loading}
               running={assistant.running}
+              live={assistant.live}
               onApprove={assistant.answerApproval}
               onSend={assistant.send}
               onReset={assistant.reset}
@@ -186,6 +187,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           messages={assistant.messages}
           loading={assistant.loading}
           running={assistant.running}
+          live={assistant.live}
           onApprove={assistant.answerApproval}
           onSend={assistant.send}
           onReset={assistant.reset}
