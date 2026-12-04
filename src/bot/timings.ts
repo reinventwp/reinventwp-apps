@@ -23,10 +23,14 @@ export interface RoundTiming {
   model_calls: ModelCallTiming[];
 }
 
-/** What an answer took: the seconds the admin waited (question sent to answer shown) and every round. */
+/** What an answer took: the seconds the assistant took (question sent to answer shown, Approve waits left out) and every round. */
 export interface AnswerTimings {
   seconds: number;
   rounds: RoundTiming[];
+  /** Question sent to the first streamed word on screen; missing when nothing streamed. */
+  firstWords?: number;
+  /** Seconds the admin took on Approve and Turn it on cards: not the assistant's time. */
+  approveWait?: number;
 }
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
@@ -61,16 +65,18 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const tokens = (count: number) => (count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count));
 
 /**
- * The line under an answer: "7.9 s · 2 rounds: 4.4 s, 3.2 s · first word 2.3 s, 2.7 s · docs 0.4 s ·
- * 30.7k in (30.7k cached) · 234 out". The rest of the waited time went to the site's tools and the network.
+ * The line under an answer: "7.9 s · first words 2.6 s · 2 rounds: 4.4 s, 3.2 s · first token 2.3 s, 2.7 s ·
+ * docs 0.4 s · 30.7k in (30.7k cached) · 234 out · site and network 0.3 s · Approve wait 6.0 s". "Site and
+ * network" is the rest of the assistant's time: the site's tools, AI Agent and the connection.
  */
 export function timingLine(timings: AnswerTimings): string {
   const { rounds } = timings;
   const parts = [seconds(timings.seconds * 1000)];
+  if (timings.firstWords !== undefined) parts.push(`first words ${seconds(timings.firstWords * 1000)}`);
   if (rounds.length) {
     parts.push(`${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}: ${rounds.map((round) => seconds(round.total_ms)).join(", ")}`);
     const firsts = rounds.flatMap((round) => round.model_calls.filter((call) => call.ttft_ms !== undefined).map((call) => seconds(call.ttft_ms ?? 0)));
-    if (firsts.length) parts.push(`first word ${firsts.join(", ")}`);
+    if (firsts.length) parts.push(`first token ${firsts.join(", ")}`);
     const docs = rounds.reduce((sum, round) => sum + round.docs_ms, 0);
     if (docs) parts.push(`docs ${seconds(docs)}`);
     const input = rounds.reduce((sum, round) => sum + round.input_tokens, 0);
@@ -83,5 +89,6 @@ export function timingLine(timings: AnswerTimings): string {
   } else {
     parts.push("no server timings (not streamed)");
   }
+  if (timings.approveWait) parts.push(`Approve wait ${seconds(timings.approveWait * 1000)}`);
   return parts.join(" · ");
 }

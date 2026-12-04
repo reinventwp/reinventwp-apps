@@ -36,12 +36,17 @@ describe("readTiming", () => {
 describe("timingLine", () => {
   it("shows the wait, every round, first words, tokens and the rest", () => {
     const rounds = [readTiming(round(4434, 2268, 15393, 15305, 81)), readTiming(round(3225, 2669, 15500, 15397, 153))].filter((item) => item !== null);
-    expect(timingLine({ seconds: 8.1, rounds })).toBe("8.1 s · 2 rounds: 4.4 s, 3.2 s · first word 2.3 s, 2.7 s · 30.9k in (30.7k cached) · 234 out · site and network 0.4 s");
+    expect(timingLine({ seconds: 8.1, rounds })).toBe("8.1 s · 2 rounds: 4.4 s, 3.2 s · first token 2.3 s, 2.7 s · 30.9k in (30.7k cached) · 234 out · site and network 0.4 s");
   });
 
   it("names the docs search when there was one", () => {
     const rounds = [readTiming(round(6000, 3000, 9000, 0, 300, 1200))].filter((item) => item !== null);
-    expect(timingLine({ seconds: 6.04, rounds })).toBe("6.0 s · 1 round: 6.0 s · first word 3.0 s · docs 1.2 s · 9.0k in (0 cached) · 300 out");
+    expect(timingLine({ seconds: 6.04, rounds })).toBe("6.0 s · 1 round: 6.0 s · first token 3.0 s · docs 1.2 s · 9.0k in (0 cached) · 300 out");
+  });
+
+  it("shows the first words on screen and keeps the Approve wait apart", () => {
+    const rounds = [readTiming(round(4000, 2000, 15000, 14000, 120)), readTiming(round(3000, 1500, 15200, 15000, 90))].filter((item) => item !== null);
+    expect(timingLine({ seconds: 7.5, rounds, firstWords: 2.6, approveWait: 6 })).toBe("7.5 s · first words 2.6 s · 2 rounds: 4.0 s, 3.0 s · first token 2.0 s, 1.5 s · 30.2k in (29.0k cached) · 210 out · site and network 0.5 s · Approve wait 6.0 s");
   });
 
   it("says when the reply had no server timings", () => {

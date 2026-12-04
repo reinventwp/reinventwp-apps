@@ -98,7 +98,7 @@ const strings = {
   ask_settings_saved: "Saved in this browser.",
   ask_debug: "Debug",
   ask_show_timings: "Show timings",
-  ask_show_timings_help: "Under each answer: the seconds it took, each round, the time to the first word and the tokens.",
+  ask_show_timings_help: "Under each answer: the seconds it took, the first words, each round and the tokens. Time spent on Approve is shown apart.",
   ask_display: "Where it shows",
   ask_display_options: {
     everywhere: { label: "Every wp-admin page", help: "Ask for help wherever you are in WordPress." },

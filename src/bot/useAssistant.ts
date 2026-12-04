@@ -322,7 +322,23 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       // "Show timings": the seconds the admin waits, and every Services round's own timing (streamed replies only).
       const started = Date.now();
       const rounds: RoundTiming[] = [];
-      const timed = (): AnswerTimings => ({ seconds: (Date.now() - started) / 1000, rounds });
+      let firstWords: number | undefined;
+      let waited = 0;
+      const timed = (): AnswerTimings => ({
+        seconds: (Date.now() - started - waited) / 1000,
+        rounds,
+        ...(firstWords !== undefined && { firstWords }),
+        ...(waited && { approveWait: waited / 1000 }),
+      });
+      /** The admin's time on an Approve or Turn it on card, kept out of the assistant's seconds. */
+      const waiting = async <T,>(answer: Promise<T>): Promise<T> => {
+        const at = Date.now();
+        try {
+          return await answer;
+        } finally {
+          waited += Date.now() - at;
+        }
+      };
       // The open admin page's own tools (embed.ts registerPage) and the site's tools (AI Agent's abilities). A plugin
       // registers the same tools both ways; on its own page the page tool wins, because it works on the page's live
       // state and save (the server one would leave the page showing old values, and its Save would write them back).
@@ -357,7 +373,10 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
         setLive(NO_LIVE);
         const reply = await readAskReply(await fetch(askUrl, init), {
           stage: (stage) => setLive((current) => ({ ...current, stage })),
-          delta: (text) => setLive((current) => ({ ...current, text: current.text + text })),
+          delta: (text) => {
+            if (firstWords === undefined) firstWords = (Date.now() - started - waited) / 1000;
+            setLive((current) => ({ ...current, text: current.text + text }));
+          },
           reset: () => setLive((current) => ({ ...current, text: "" })),
         }).catch(() => {
           throw new Error(errorText);
@@ -395,18 +414,18 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
               return agent ? runAgentTool(agent, call, approved, at, check) : { result: null, error: strings.ask_agent_unknown };
             },
             approve: (call, tool, siteText) =>
-              new Promise<boolean>((resolve) => {
+              waiting(new Promise<boolean>((resolve) => {
                 approvalRef.current = resolve;
                 const text = siteText || pageTool(call.name)?.approval?.(call.input) || approvalText(tool, call, appName(call.name, apps));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text } }));
-              }),
+              })),
             turnOn: async (call, tool, group) => {
               const named = group.length ? group : [tool];
-              const yes = await new Promise<boolean>((resolve) => {
+              const yes = await waiting(new Promise<boolean>((resolve) => {
                 approvalRef.current = resolve;
                 const text = (named.length > 1 ? strings.ask_agent_turn_on_text_many : strings.ask_agent_turn_on_text).replace("%s", named.map((item) => item.label).join(", "));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text, kind: "turn_on" } }));
-              });
+              }));
               if (!yes || !agent) return null;
               const fresh = await turnOnAgentTools(agent, named.map((item) => item.name));
               // The next question starts from the new switches too.
