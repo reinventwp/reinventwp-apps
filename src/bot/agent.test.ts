@@ -7,6 +7,7 @@ import {
   askRequest,
   callsThatFit,
   compactSteps,
+  STEP_RESULT_MAX,
   fetchAgentTools,
   historyContent,
   firstTools,
@@ -204,7 +205,7 @@ describe("AI Agent requests", () => {
     expect(await runAgentTool(AGENT, call, true)).toEqual({ result: { moved: 2 } });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ ability: call.name, input: { ids: [1, 2] }, approved: true });
     expect(fetchMock.mock.calls[0][1].headers["X-WP-Nonce"]).toBe("abc123");
-    expect(await runAgentTool(AGENT, call, false)).toEqual({ result: null, error: "Needs approval." });
+    expect(await runAgentTool(AGENT, call, false)).toEqual({ result: null, error: "Needs approval.", approval: "" });
     expect(await runAgentTool(AGENT, call, true)).toEqual({ result: null, error: "The tool couldn't run. Please try again." });
   });
 });
@@ -293,6 +294,13 @@ describe("agent loop", () => {
 });
 
 describe("compactSteps", () => {
+  it("never sends one step result over Services' limit, even a single huge text with quotes", () => {
+    const huge = { content: 'He said "hi" \\ '.repeat(2000), slug: "test" };
+    const [out] = compactSteps([{ id: "1", name: "wordpress/run-api-function", input: null, result: huge }]);
+    expect(JSON.stringify(out.result).length).toBeLessThanOrEqual(STEP_RESULT_MAX);
+    expect(out.result).toMatchObject({ truncated: true });
+  });
+
   const big = (fill: string, size: number) => ({ settings: fill.repeat(size) });
   const step = (id: string, name: string, result: unknown) => ({ id, name, input: null, result });
 
@@ -303,13 +311,13 @@ describe("compactSteps", () => {
   });
 
   it("compacts the oldest results when they're over the budget, never the newest", () => {
-    const steps = [step("1", "a/one", big("x", 15_000)), step("2", "a/two", big("y", 15_000)), step("3", "a/three", big("z", 15_000))];
+    const steps = [step("1", "a/one", big("x", 7_500)), step("2", "a/two", big("y", 7_500)), step("3", "a/three", big("z", 7_500))];
     const out = compactSteps(steps);
     expect((out[0].result as { compacted?: string }).compacted).toMatch(/save space/);
-    expect(out[2].result).toEqual(big("z", 15_000));
+    expect(out[2].result).toEqual(big("z", 7_500));
     expect(JSON.stringify(out.map((item) => item.result)).length).toBeLessThan(STEP_RESULTS_BUDGET + 1_000);
     // The steps shown in the chat are left alone.
-    expect(steps[0].result).toEqual(big("x", 15_000));
+    expect(steps[0].result).toEqual(big("x", 7_500));
   });
 
   it("leaves small results, errors and declines as they are", () => {

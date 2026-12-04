@@ -52,8 +52,15 @@ const resultSize = (result: unknown) => (result === null || result === undefined
  * - then, while the results are still over STEP_RESULTS_BUDGET, the oldest full results become a note with their start.
  * The newest step always stays whole. Errors and declines stay as they are; the steps shown in the chat aren't changed.
  */
+/** Services' limit for one step's result, in JSON characters (CHATBOT:AGENT_TOOLS). */
+export const STEP_RESULT_MAX = 8000;
+
 export function compactSteps(steps: AgentStep[]): AgentStep[] {
-  const out = steps.map((step) => ({ ...step }));
+  // Services refuses a step whose result is over STEP_RESULT_MAX characters, so one never goes that big (an older
+  // AI Agent could send one); the start kept is short enough to stay under it once its quotes are escaped again.
+  const out = steps.map((step) =>
+    resultSize(step.result) > STEP_RESULT_MAX ? { ...step, result: { truncated: true, start: `${JSON.stringify(step.result).slice(0, STEP_RESULT_MAX / 3)}…` } } : { ...step },
+  );
   const newest = new Map<string, number>();
   out.forEach((step, index) => newest.set(step.name, index));
   out.forEach((step, index) => {
@@ -86,6 +93,7 @@ export function parseTools(body: unknown): AgentTool[] {
             readonly: tool.readonly === true,
             destructive: tool.destructive === true,
             ...(tool.off === true && { off: true }),
+            ...(tool.approval === "site" && { siteChecks: true }),
           },
         ]
       : [],
@@ -334,8 +342,16 @@ export async function fetchAgentTools(agent: BotAgentConfig): Promise<AgentTool[
   return parseTools(await response.json());
 }
 
-/** `POST bot/run` on AI Agent: the result, or the error to tell the model. */
-export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, approved: boolean): Promise<{ result: unknown; error?: string }> {
+/** What running a tool gave: the result, the error to tell the model, or (not approved yet) the Approve card's text. */
+export interface ToolOutcome {
+  result: unknown;
+  error?: string;
+  /** AI Agent wants the admin's Approve first: the card's text in plain words ("" when it has none). */
+  approval?: string;
+}
+
+/** `POST bot/run` on AI Agent: the result, the error to tell the model, or that it needs the admin's Approve. */
+export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, approved: boolean): Promise<ToolOutcome> {
   try {
     const response = await fetch(agent.run, {
       method: "POST",
@@ -344,6 +360,11 @@ export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, a
       body: JSON.stringify({ ability: call.name, input: call.input, approved }),
     });
     const body = await response.json().catch(() => null);
+    if (!approved && response.status === 409 && isObject(body) && body.code === "needs_approval") {
+      const data = isObject(body.data) ? body.data : {};
+      const message = typeof body.message === "string" && body.message ? body.message : strings.ask_agent_error;
+      return { result: null, error: message, approval: typeof data.text === "string" ? data.text.slice(0, 200) : "" };
+    }
     if (!response.ok || !isObject(body) || body.ok !== true) {
       const message = isObject(body) && typeof body.message === "string" && body.message ? body.message : strings.ask_agent_error;
       return { result: null, error: message };
@@ -472,9 +493,9 @@ export interface AgentLoop {
   question?: string;
   /** Asks Services with the steps so far and the tools for this request; throws when it can't answer. */
   ask: (steps: AgentStep[], tools: AgentTool[]) => Promise<AssistantReply>;
-  run: (call: AgentToolCall, approved: boolean) => Promise<{ result: unknown; error?: string }>;
-  /** Shows the Approve card and waits for the admin. */
-  approve: (call: AgentToolCall, tool: AgentTool) => Promise<boolean>;
+  run: (call: AgentToolCall, approved: boolean) => Promise<ToolOutcome>;
+  /** Shows the Approve card and waits for the admin; `text` is AI Agent's own wording when it gave one. */
+  approve: (call: AgentToolCall, tool: AgentTool, text?: string) => Promise<boolean>;
   /**
    * A tool switched off on the MCP page: shows the "Turn it on" card and waits for the admin. The fresh tool list
    * when it was turned on, null when the admin said not now; throws when turning it on failed.
@@ -537,9 +558,21 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
       let approved = false;
       if (needsApproval(tool)) {
         approved = tool.destructive ? approvedCalls.has(callKey(call)) : approvedTools.has(tool.name);
+        let text: string | undefined;
+        if (!approved && tool.siteChecks) {
+          // AI Agent decides: a read runs now with no card; a change answers with the card's text.
+          onProgress({ steps: steps.slice(), message, running: call });
+          const first = await run(call, false);
+          if (first.approval === undefined) {
+            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }) });
+            onProgress({ steps: steps.slice(), message, running: null });
+            continue;
+          }
+          text = first.approval || undefined;
+        }
         if (!approved) {
           onProgress({ steps: steps.slice(), message, running: null });
-          approved = await approve(call, tool);
+          approved = await approve(call, tool, text);
         }
         if (!approved) {
           steps.push({ ...call, result: null, declined: true });

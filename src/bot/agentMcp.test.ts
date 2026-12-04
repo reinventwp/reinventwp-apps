@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appPicker, OFF_NOTE, parseTools, pickedTools, rankTools, runAgentLoop, toolsForService, turnOnAgentTools } from "./agent";
+import { appPicker, OFF_NOTE, parseTools, pickedTools, rankTools, runAgentLoop, runAgentTool, toolsForService, turnOnAgentTools } from "./agent";
 import type { AgentStep, AgentTool } from "./types";
 
 // AI Agent 1.1.0: the assistant uses the MCP page's tools and switches; a switched-off tool asks "Turn it on" first.
@@ -85,6 +85,48 @@ describe("MCP tools in the assistant (AI Agent 1.1.0)", () => {
     const outcome = await runAgentLoop({ tools: [UPDATES], ask, run, approve: vi.fn(), turnOn, onProgress: () => undefined });
     expect(run).not.toHaveBeenCalled();
     expect(outcome.steps[0].error).toContain("Let AI apps connect");
+  });
+
+  // Item 3 (12-04): reads never show a card; a change's card says what happens to which item, in plain words.
+  const REST = { ...wp("run-api-function", "Run API Function"), readonly: false, destructive: true, siteChecks: true };
+
+  it("keeps AI Agent's per-call check from bot/tools, and doesn't send it to Services", () => {
+    const [tool] = parseTools({ tools: [{ ...REST, siteChecks: undefined, approval: "site" }] });
+    expect(tool.siteChecks).toBe(true);
+    expect(toolsForService([tool])[0]).not.toHaveProperty("siteChecks");
+  });
+
+  it("runs a read through a site-checked tool at once, with no Approve card", async () => {
+    let n = 0;
+    const ask = vi.fn(async () => (n++ === 0 ? { tool_calls: [{ id: "c1", name: REST.name, input: { route: "/wp/v2/posts", method: "GET" } }] } : { answer: "3 posts." }));
+    const run = vi.fn(async () => ({ result: [{ id: 1 }] }));
+    const approve = vi.fn(async () => true);
+    const outcome = await runAgentLoop({ tools: [REST], ask, run, approve, onProgress: () => undefined });
+    expect(approve).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }), false);
+    expect(outcome.steps[0]).toMatchObject({ result: [{ id: 1 }] });
+  });
+
+  it("shows AI Agent's own words on the card for a change, then runs it approved", async () => {
+    let n = 0;
+    const call = { id: "c1", name: REST.name, input: { route: "/wp/v2/posts/1", method: "DELETE" } };
+    const ask = vi.fn(async () => (n++ === 0 ? { tool_calls: [call] } : { answer: "Done." }));
+    const run = vi.fn(async (_call: unknown, approved: boolean) => (approved ? { result: { deleted: true } } : { result: null, approval: "Delete the post: Hello world (it goes to the trash)" }));
+    const approve = vi.fn(async () => true);
+    const outcome = await runAgentLoop({ tools: [REST], ask, run, approve, onProgress: () => undefined });
+    expect(approve).toHaveBeenCalledWith(call, REST, "Delete the post: Hello world (it goes to the trash)");
+    expect(run.mock.calls.map((args) => args[1])).toEqual([false, true]);
+    expect(outcome.steps).toHaveLength(1);
+    expect(outcome.steps[0]).toMatchObject({ result: { deleted: true } });
+  });
+
+  it("reads needs_approval from bot/run as the card's text", async () => {
+    const body = { code: "needs_approval", message: "The admin must approve this action first.", data: { status: 409, text: "Create a draft post: Manual mode check" } };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 409 })));
+    expect(await runAgentTool(AGENT, { id: "c1", name: REST.name, input: {} }, false)).toEqual({ result: null, error: "The admin must approve this action first.", approval: "Create a draft post: Manual mode check" });
+    // Once approved, a 409 is an error like any other.
+    expect((await runAgentTool(AGENT, { id: "c1", name: REST.name, input: {} }, true)).error).toBe("The admin must approve this action first.");
   });
 
   it("posts Turn it on to AI Agent with the nonce and reads the fresh list", async () => {

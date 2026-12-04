@@ -357,10 +357,10 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
               if (own) return runPageTool(own, call);
               return agent ? runAgentTool(agent, call, approved) : { result: null, error: strings.ask_agent_unknown };
             },
-            approve: (call, tool) =>
+            approve: (call, tool, siteText) =>
               new Promise<boolean>((resolve) => {
                 approvalRef.current = resolve;
-                const text = pageTool(call.name)?.approval?.(call.input) || approvalText(tool, call, appName(call.name, apps));
+                const text = siteText || pageTool(call.name)?.approval?.(call.input) || approvalText(tool, call, appName(call.name, apps));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text } }));
               }),
             turnOn: async (call, tool) => {

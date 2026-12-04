@@ -63,6 +63,11 @@ export interface AgentTool {
   destructive: boolean;
   /** Switched off on AI Agent's MCP page (1.1.0): the admin is asked to turn it on before it runs. */
   off?: boolean;
+  /**
+   * AI Agent decides per call (1.1.0, `approval: "site"`): the call is tried first without approval; a read runs at
+   * once with no card, a change comes back as needs_approval with the card's text in plain words.
+   */
+  siteChecks?: boolean;
 }
 
 /**
