@@ -28,6 +28,7 @@ import { newChat, questionSession } from "./visitor";
 import { fetchUsage, readUsage, type AssistantUsage } from "./usage";
 import { embedStore } from "./embed";
 import { readAskReply } from "./askStream";
+import { readTiming, type AnswerTimings, type RoundTiming } from "./timings";
 import { pageLabel, safePageContext } from "./pageContext";
 import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig, PageTool } from "./types";
 
@@ -102,6 +103,8 @@ export interface ChatMessage {
   steps?: StepView[];
   /** Still working through tool calls; the answer replaces `content` when it arrives. */
   working?: boolean;
+  /** What the answer took (Services' done.timing per round); shown under it with the "Show timings" setting. */
+  timings?: AnswerTimings;
   /** A change waiting for the admin's Approve or Decline, or ("turn_on") a switched-off tool waiting for Turn it on. */
   approval?: { id: string; text: string; kind?: "approve" | "turn_on" };
 }
@@ -316,6 +319,10 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
         },
       ]);
       setLoading(true);
+      // "Show timings": the seconds the admin waits, and every Services round's own timing (streamed replies only).
+      const started = Date.now();
+      const rounds: RoundTiming[] = [];
+      const timed = (): AnswerTimings => ({ seconds: (Date.now() - started) / 1000, rounds });
       // The open admin page's own tools (embed.ts registerPage) and the site's tools (AI Agent's abilities). A plugin
       // registers the same tools both ways; on its own page the page tool wins, because it works on the page's live
       // state and save (the server one would leave the page showing old values, and its Save would write them back).
@@ -363,6 +370,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
           if (response.status === 429) refreshUsage();
           throw new Error(body?.message || errorText);
         }
+        const timing = readTiming(body.timing);
+        if (timing) rounds.push(timing);
         const answered = readUsage(body.data.usage);
         if (answered) setUsage(answered);
         return body.data;
@@ -421,8 +430,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
           reply = await ask([]);
         }
         const done: ChatMessage = reply
-          ? { role: "assistant", content: String(reply.answer ?? ""), at: Date.now(), form: reply.form === "feedback" ? "feedback" : undefined, suggestions: reply.suggestions as AssistantSuggestion[] | undefined, sources: reply.sources as AssistantSource[] | undefined, research: reply.research as AssistantResearch | undefined, steps }
-          : { role: "assistant", content: stopped, at: Date.now(), steps };
+          ? { role: "assistant", content: String(reply.answer ?? ""), at: Date.now(), form: reply.form === "feedback" ? "feedback" : undefined, suggestions: reply.suggestions as AssistantSuggestion[] | undefined, sources: reply.sources as AssistantSource[] | undefined, research: reply.research as AssistantResearch | undefined, steps, timings: timed() }
+          : { role: "assistant", content: stopped, at: Date.now(), steps, timings: timed() };
         setMessages((current) => finish(current, done));
       } catch (error) {
         const content = error instanceof Error && error.message ? error.message : errorText;

@@ -52,6 +52,7 @@ import { HANDLE_CURSOR, HANDLES, useFloatingPanel, type Handle } from "./floatin
 import type { HubApp } from "../types";
 import type { BotConfig } from "./types";
 import type { AssistantSource, AssistantSuggestion, ChatMessage, LiveReply } from "./useAssistant";
+import { timingLine } from "./timings";
 
 /** Width of the panel on wide screens; the page makes room for it. */
 export const PANEL_WIDTH = 400;
@@ -138,6 +139,8 @@ interface AssistantPanelProps {
   onOpenSettings?: () => void;
   /** Services said the assistant is off (asked when the panel opened): a line says so above the conversation. */
   offline?: boolean;
+  /** The "Show timings" debug setting (SettingsDialog). */
+  showTimings?: boolean;
   /** Only shows a conversation (a chat log): no input, no reply button. */
   readOnly?: boolean;
 }
@@ -261,6 +264,8 @@ interface MessageProps {
   onView: (src: string) => void;
   onViewFile: (file: { name: string; summary: string; text: string }) => void;
   onApprove: (approved: boolean) => void;
+  /** The "Show timings" setting: a debug line under each answer that has timings. */
+  showTimings?: boolean;
 }
 
 /** The part of an answer a message replies to: one quiet line with a reply mark. */
@@ -285,7 +290,7 @@ function QuoteLine({ text, onRemove }: { text: string; onRemove?: () => void }) 
   );
 }
 
-function Message({ message, apps, config, draft, onFeedbackSent, now, onView, onViewFile, onApprove }: MessageProps) {
+function Message({ message, apps, config, draft, onFeedbackSent, now, onView, onViewFile, onApprove, showTimings = false }: MessageProps) {
   if (message.role === "user") {
     const quoted = splitQuote(message.content);
     return (
@@ -354,6 +359,11 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
           <MessageActions text={message.content} at={message.at} now={now} align="left" />
         </Box>
       )}
+      {showTimings && message.timings && !message.working && (
+        <Typography variant="caption" color="text.secondary" component="p" data-rwpbot-timings="" sx={{ mt: "2px !important", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "0.7rem", lineHeight: 1.5, overflowWrap: "anywhere" }}>
+          {timingLine(message.timings)}
+        </Typography>
+      )}
       {Boolean(message.sources?.length) && (
         <Sources sources={message.sources ?? []} label={strings.ask_sources} wpAdmin={config.surface === "wp-admin"} />
       )}
@@ -398,6 +408,7 @@ export default function AssistantPanel({
   usage = null,
   offline = false,
   readOnly = false,
+  showTimings = false,
 }: AssistantPanelProps) {
   const [draft, setDraft] = useState("");
   const last = messages[messages.length - 1];
@@ -773,6 +784,7 @@ export default function AssistantPanel({
             onView={setViewing}
             onViewFile={setViewingFile}
             onApprove={onApprove}
+            showTimings={showTimings}
           />
         ))}
         {offline && (

@@ -17,6 +17,7 @@ import useApps from "./useApps";
 import useAssistant from "./useAssistant";
 import useAvailability from "./useAvailability";
 import useStoredFlag, { OPEN_KEY } from "./storedFlag";
+import { TIMINGS_KEY } from "./timings";
 import usePlacement, { usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
 import { useAnchor, useShift } from "./useShift";
@@ -35,6 +36,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const [asking, setAsking] = useStoredFlag(OPEN_KEY);
   const [placement, setPlacement] = usePlacement();
   const [panelMode, setPanelMode] = usePanelMode();
+  // Debug: a timing line under each answer (SettingsDialog's "Show timings"), kept in this browser.
+  const [showTimings, setShowTimings] = useStoredFlag(TIMINGS_KEY);
   // A host page (AI Agent's admin) can draw the chat inside its own layout; see embed.ts.
   const host = useSyncExternalStore(embedStore.subscribe, embedStore.host, () => null);
   const hosted = useSyncExternalStore(embedStore.subscribe, embedStore.hosted, () => false);
@@ -92,6 +95,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       onPanelModeChange={setPanelMode}
       placement={placement}
       onPlacementChange={setPlacement}
+      showTimings={showTimings}
+      onShowTimingsChange={setShowTimings}
     />
   );
   // Tell a host page about every change, so it can save the chat (screenshots full size and file texts stay in memory).
@@ -134,6 +139,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
               loading={assistant.loading}
               running={assistant.running}
               live={assistant.live}
+              showTimings={showTimings}
               onApprove={assistant.answerApproval}
               onSend={assistant.send}
               onReset={assistant.reset}
@@ -188,6 +194,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           loading={assistant.loading}
           running={assistant.running}
           live={assistant.live}
+          showTimings={showTimings}
           onApprove={assistant.answerApproval}
           onSend={assistant.send}
           onReset={assistant.reset}

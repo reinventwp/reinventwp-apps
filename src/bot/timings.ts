@@ -1,0 +1,87 @@
+/** The "Show timings" debug setting (SettingsDialog), kept in this browser. */
+export const TIMINGS_KEY = "reinventwp-assistant-timings";
+
+/** One model call inside a Services request (done.timing.model_calls). */
+export interface ModelCallTiming {
+  model: string;
+  ms: number;
+  /** Time to the first answer token; missing when the call streamed nothing. */
+  ttft_ms?: number;
+  input_tokens: number;
+  cache_read_tokens: number;
+  output_tokens: number;
+}
+
+/** One Services request (a round of the agent loop), from the stream's `done` event. */
+export interface RoundTiming {
+  total_ms: number;
+  docs_ms: number;
+  model_ms: number;
+  input_tokens: number;
+  cache_read_tokens: number;
+  output_tokens: number;
+  model_calls: ModelCallTiming[];
+}
+
+/** What an answer took: the seconds the admin waited (question sent to answer shown) and every round. */
+export interface AnswerTimings {
+  seconds: number;
+  rounds: RoundTiming[];
+}
+
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
+
+/** Services' done.timing, or null when the reply had none (the JSON path, older Services). */
+export function readTiming(value: unknown): RoundTiming | null {
+  if (!value || typeof value !== "object") return null;
+  const timing = value as Record<string, unknown>;
+  if (typeof timing.total_ms !== "number") return null;
+  const calls = Array.isArray(timing.model_calls) ? timing.model_calls : [];
+  return {
+    total_ms: num(timing.total_ms),
+    docs_ms: num(timing.docs_ms),
+    model_ms: num(timing.model_ms),
+    input_tokens: num(timing.input_tokens),
+    cache_read_tokens: num(timing.cache_read_tokens),
+    output_tokens: num(timing.output_tokens),
+    model_calls: calls
+      .filter((call): call is Record<string, unknown> => Boolean(call) && typeof call === "object")
+      .map((call) => ({
+        model: typeof call.model === "string" ? call.model : "",
+        ms: num(call.ms),
+        ...(typeof call.ttft_ms === "number" && { ttft_ms: num(call.ttft_ms) }),
+        input_tokens: num(call.input_tokens),
+        cache_read_tokens: num(call.cache_read_tokens),
+        output_tokens: num(call.output_tokens),
+      })),
+  };
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const tokens = (count: number) => (count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count));
+
+/**
+ * The line under an answer: "7.9 s · 2 rounds: 4.4 s, 3.2 s · first word 2.3 s, 2.7 s · docs 0.4 s ·
+ * 30.7k in (30.7k cached) · 234 out". The rest of the waited time went to the site's tools and the network.
+ */
+export function timingLine(timings: AnswerTimings): string {
+  const { rounds } = timings;
+  const parts = [seconds(timings.seconds * 1000)];
+  if (rounds.length) {
+    parts.push(`${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}: ${rounds.map((round) => seconds(round.total_ms)).join(", ")}`);
+    const firsts = rounds.flatMap((round) => round.model_calls.filter((call) => call.ttft_ms !== undefined).map((call) => seconds(call.ttft_ms ?? 0)));
+    if (firsts.length) parts.push(`first word ${firsts.join(", ")}`);
+    const docs = rounds.reduce((sum, round) => sum + round.docs_ms, 0);
+    if (docs) parts.push(`docs ${seconds(docs)}`);
+    const input = rounds.reduce((sum, round) => sum + round.input_tokens, 0);
+    const cached = rounds.reduce((sum, round) => sum + round.cache_read_tokens, 0);
+    const output = rounds.reduce((sum, round) => sum + round.output_tokens, 0);
+    parts.push(`${tokens(input)} in (${tokens(cached)} cached)`, `${tokens(output)} out`);
+    const server = rounds.reduce((sum, round) => sum + round.total_ms, 0);
+    const other = timings.seconds * 1000 - server;
+    if (other >= 100) parts.push(`site and network ${seconds(other)}`);
+  } else {
+    parts.push("no server timings (not streamed)");
+  }
+  return parts.join(" · ");
+}

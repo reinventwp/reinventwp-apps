@@ -1,5 +1,5 @@
 import OpenWithRoundedIcon from "@mui/icons-material/OpenWithRounded";
-import { Box, Link, Stack, Typography } from "@mui/material";
+import { Box, FormControlLabel, Link, Stack, Switch, Typography } from "@mui/material";
 import strings from "../strings";
 import type { HubApp } from "../types";
 import { agentLink } from "./agentLink";
@@ -27,6 +27,9 @@ interface SettingsDialogProps {
   onPanelModeChange: (mode: PanelMode) => void;
   placement: Placement;
   onPlacementChange: (placement: Placement) => void;
+  /** Debug: a timing line under each answer (kept in this browser). */
+  showTimings?: boolean;
+  onShowTimingsChange?: (on: boolean) => void;
 }
 
 /**
@@ -34,7 +37,7 @@ interface SettingsDialogProps {
  * opens and where the closed assistant sits (both kept in this browser). Opened by the gear in the
  * panel's header, or by a host page (AI Agent's admin, through embed.ts openSettings()).
  */
-export default function SettingsDialog({ open, onClose, surface, apps, display, mode, panelMode, onPanelModeChange, placement, onPlacementChange }: SettingsDialogProps) {
+export default function SettingsDialog({ open, onClose, surface, apps, display, mode, panelMode, onPanelModeChange, placement, onPlacementChange, showTimings = false, onShowTimingsChange }: SettingsDialogProps) {
   const link = agentLink(apps);
 
   return (
@@ -142,6 +145,27 @@ export default function SettingsDialog({ open, onClose, surface, apps, display, 
               />
             ))}
           </Box>
+          {onShowTimingsChange && (
+            <>
+              <Typography variant="subtitle2" component="p" sx={{ mt: 2.5, mb: 0.5 }}>
+                {strings.ask_debug}
+              </Typography>
+              <FormControlLabel
+                control={<Switch size="small" checked={showTimings} onChange={(event) => onShowTimingsChange(event.target.checked)} />}
+                label={
+                  <Box component="span" sx={{ display: "block", py: 0.5 }}>
+                    <Typography variant="body2" component="span" sx={{ display: "block" }}>
+                      {strings.ask_show_timings}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block", lineHeight: 1.4 }}>
+                      {strings.ask_show_timings_help}
+                    </Typography>
+                  </Box>
+                }
+                sx={{ ml: 0, alignItems: "flex-start", "& .MuiSwitch-root": { mt: 0.25 } }}
+              />
+            </>
+          )}
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
             {strings.ask_settings_saved}
           </Typography>

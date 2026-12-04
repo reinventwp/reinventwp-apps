@@ -96,6 +96,9 @@ const strings = {
   ask_placement_options: { bar: "Bar at the bottom", right: "Button, bottom right", left: "Button, bottom left" },
   ask_drag_tip: "Drag the header to move the panel; it floats over the page. Drag any edge or corner to resize it.",
   ask_settings_saved: "Saved in this browser.",
+  ask_debug: "Debug",
+  ask_show_timings: "Show timings",
+  ask_show_timings_help: "Under each answer: the seconds it took, each round, the time to the first word and the tokens.",
   ask_display: "Where it shows",
   ask_display_options: {
     everywhere: { label: "Every wp-admin page", help: "Ask for help wherever you are in WordPress." },
