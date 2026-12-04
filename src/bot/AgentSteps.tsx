@@ -28,22 +28,27 @@ export function StepLines({ steps }: { steps: StepView[] }) {
   );
 }
 
-/** A change waiting for the admin: what will happen, with Approve and Decline. */
-export function ApprovalCard({ text, onAnswer }: { text: string; onAnswer: (approved: boolean) => void }) {
+/**
+ * A change waiting for the admin: what will happen, with Approve and Decline. Or (`kind` "turn_on") a tool switched
+ * off on the MCP page, with Turn it on and Not now, the way Claude asks for a permission.
+ */
+export function ApprovalCard({ text, kind = "approve", onAnswer }: { text: string; kind?: "approve" | "turn_on"; onAnswer: (approved: boolean) => void }) {
+  const turnOn = kind === "turn_on";
+  const title = turnOn ? strings.ask_agent_needs : strings.ask_agent_wants;
   return (
-    <Box role="group" aria-label={strings.ask_agent_wants} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box role="group" aria-label={title} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ fontWeight: 600 }}>
-        {strings.ask_agent_wants}
+        {title}
       </Typography>
       <Typography variant="body2" sx={{ mt: 0.25, fontSize: "0.95rem", whiteSpace: "pre-line" }}>
         {text}
       </Typography>
       <Stack direction="row" spacing={1} sx={{ mt: 1.25 }}>
         <Button size="small" variant="contained" disableElevation onClick={() => onAnswer(true)}>
-          {strings.ask_agent_approve}
+          {turnOn ? strings.ask_agent_turn_on : strings.ask_agent_approve}
         </Button>
         <Button size="small" variant="outlined" onClick={() => onAnswer(false)}>
-          {strings.ask_agent_decline}
+          {turnOn ? strings.ask_agent_not_now : strings.ask_agent_decline}
         </Button>
       </Stack>
     </Box>

@@ -47,6 +47,8 @@ export interface BotAgentConfig {
   ask?: string;
   /** AI Agent REST `GET bot/usage`: the usage ring, signed like `ask` (AI Agent 1.0.6+). */
   usage?: string;
+  /** AI Agent REST `POST bot/turn-on`: "Turn it on" for a tool switched off on the MCP page (AI Agent 1.1.0+). */
+  turnOn?: string;
 }
 
 /** A site tool from `GET bot/tools`: one WordPress ability. */
@@ -59,6 +61,8 @@ export interface AgentTool {
   /** Read-only tools run at once; every other tool waits for the admin's Approve. */
   readonly: boolean;
   destructive: boolean;
+  /** Switched off on AI Agent's MCP page (1.1.0): the admin is asked to turn it on before it runs. */
+  off?: boolean;
 }
 
 /**

@@ -84,15 +84,26 @@ export function parseTools(body: unknown): AgentTool[] {
             input_schema: isObject(tool.input_schema) ? tool.input_schema : null,
             readonly: tool.readonly === true,
             destructive: tool.destructive === true,
+            ...(tool.off === true && { off: true }),
           },
         ]
       : [],
   );
 }
 
-/** The tools as Services takes them: the objects from `bot/tools`. */
+/** What the model is told about a tool switched off on the MCP page. */
+export const OFF_NOTE = "(Switched off on the MCP page: calling it asks the admin to turn it on first.)";
+
+/** The tools as Services takes them: the objects from `bot/tools`; a switched-off tool says so in its description. */
 export function toolsForService(tools: AgentTool[]) {
-  return tools.map(({ name, label, description, input_schema, readonly, destructive }) => ({ name, label, description, input_schema, readonly, destructive }));
+  return tools.map(({ name, label, description, input_schema, readonly, destructive, off }) => ({
+    name,
+    label,
+    description: off ? `${description}${description ? " " : ""}${OFF_NOTE}` : description,
+    input_schema,
+    readonly,
+    destructive,
+  }));
 }
 
 /** v1 rule: only read-only tools run at once; everything else waits for Approve. */
@@ -339,6 +350,25 @@ export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, a
   }
 }
 
+/**
+ * `POST bot/turn-on` on AI Agent: the admin pressed "Turn it on". Switches the tools on (the MCP page's own switch)
+ * and gives the fresh tool list; throws when it can't.
+ */
+export async function turnOnAgentTools(agent: BotAgentConfig, names: string[]): Promise<AgentTool[]> {
+  if (!agent.turnOn) throw new Error(strings.ask_agent_turn_on_failed);
+  const response = await fetch(agent.turnOn, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-WP-Nonce": agent.nonce },
+    body: JSON.stringify({ tools: names }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !isObject(body) || body.ok !== true) {
+    throw new Error(isObject(body) && typeof body.message === "string" && body.message ? body.message : strings.ask_agent_turn_on_failed);
+  }
+  return parseTools(body);
+}
+
 /** Tools per request; Services refuses more ("Send at most 20 tools."). */
 export const MAX_TOOLS = 20;
 
@@ -348,6 +378,41 @@ export const APP_PICKER = "reinventwp-apps/use-app";
 /** A tool's plugin slug ("reinvent-database-cleaner" for "reinvent-database-cleaner/clean"). */
 const toolApp = (name: string) => name.split("/")[0];
 
+/** Tool groups that aren't hub apps: AI Agent's MCP tools for WordPress itself (1.1.0). */
+const GROUPS: Record<string, { name: string; description: string }> = {
+  wordpress: { name: "WordPress", description: "WordPress itself: posts, pages, media, users, settings, SEO fields, plugins, themes, updates" },
+  core: { name: "WordPress core abilities", description: "site, user and environment info" },
+};
+
+/** The words of a text, lower case, without a plural "s", for matching a question to tools. */
+function words(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2)
+      .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word)),
+  );
+}
+
+/**
+ * The tools that fit a question best first: the more of its words a tool's name and label share, the earlier; on
+ * tools before switched-off ones; otherwise the list's own order. With hundreds of tools (450+ on a busy site), only
+ * the first MAX_TOOLS are sent.
+ */
+export function rankTools(tools: AgentTool[], question = ""): AgentTool[] {
+  const asked = words(question);
+  const score = (tool: AgentTool) => {
+    let hits = 0;
+    for (const word of words(`${tool.name.split("/")[1] ?? tool.name} ${tool.label}`)) if (asked.has(word)) hits++;
+    return hits;
+  };
+  return tools
+    .map((tool, index) => ({ tool, index, hits: score(tool) }))
+    .sort((a, b) => b.hits - a.hits || Number(a.tool.off === true) - Number(b.tool.off === true) || a.index - b.index)
+    .map((item) => item.tool);
+}
+
 /**
  * The app picker, for a site whose tools don't fit in one request: it lists the apps that have tools (name, slug,
  * what the app does) and loads the chosen app's tools for the rest of the question.
@@ -355,7 +420,7 @@ const toolApp = (name: string) => name.split("/")[0];
 export function appPicker(tools: AgentTool[], apps: HubApp[] = []): AgentTool {
   const slugs = [...new Set(tools.map((tool) => toolApp(tool.name)))];
   const lines = slugs.map((slug) => {
-    const app = apps.find((item) => item.slug === slug);
+    const app = apps.find((item) => item.slug === slug) ?? GROUPS[slug];
     const about = (app?.description ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
     return `${app?.name ?? slug} (${slug})${about ? `: ${about}` : ""}`;
   });
@@ -383,8 +448,11 @@ export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: H
  * The tools after the model picked an app: the ones already used in this question (Services only accepts steps of
  * tools it's sent) and then the app's own, up to MAX_TOOLS. Null when the app has no tools.
  */
-export function pickedTools(tools: AgentTool[], app: unknown, steps: AgentStep[]): AgentTool[] | null {
-  const own = tools.filter((tool) => toolApp(tool.name) === app);
+export function pickedTools(tools: AgentTool[], app: unknown, steps: AgentStep[], question = ""): AgentTool[] | null {
+  const own = rankTools(
+    tools.filter((tool) => toolApp(tool.name) === app),
+    question,
+  );
   if (!own.length) return null;
   const used = tools.filter((tool) => steps.some((step) => step.name === tool.name));
   return [...used, ...own.filter((tool) => !used.includes(tool))].slice(0, MAX_TOOLS);
@@ -396,11 +464,18 @@ export interface AgentLoop {
   pageTools?: string[];
   /** The hub's apps, for the app picker's names and descriptions. */
   apps?: HubApp[];
+  /** The admin's question: an app with more tools than fit sends the ones that match it best. */
+  question?: string;
   /** Asks Services with the steps so far and the tools for this request; throws when it can't answer. */
   ask: (steps: AgentStep[], tools: AgentTool[]) => Promise<AssistantReply>;
   run: (call: AgentToolCall, approved: boolean) => Promise<{ result: unknown; error?: string }>;
   /** Shows the Approve card and waits for the admin. */
   approve: (call: AgentToolCall, tool: AgentTool) => Promise<boolean>;
+  /**
+   * A tool switched off on the MCP page: shows the "Turn it on" card and waits for the admin. The fresh tool list
+   * when it was turned on, null when the admin said not now; throws when turning it on failed.
+   */
+  turnOn?: (call: AgentToolCall, tool: AgentTool) => Promise<AgentTool[] | null>;
   /** The steps so far, the model's short message and the tool now running, for the chat. */
   onProgress: (progress: { steps: AgentStep[]; message: string; running: AgentToolCall | null }) => void;
 }
@@ -412,7 +487,8 @@ export interface AgentLoop {
  * input, so a batch job called again with the same input ("watermark all images", one step per call)
  * continues without asking again, while other ids or items still need their own approval.
  */
-export async function runAgentLoop({ tools, pageTools = [], apps = [], ask, run, approve, onProgress }: AgentLoop) {
+export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = [], question = "", ask, run, approve, turnOn, onProgress }: AgentLoop) {
+  let tools = siteTools;
   const steps: AgentStep[] = [];
   const approvedTools = new Set<string>();
   const approvedCalls = new Set<string>();
@@ -430,10 +506,29 @@ export async function runAgentLoop({ tools, pageTools = [], apps = [], ask, run,
     const fitting = callsThatFit(calls.filter((call) => call.name !== APP_PICKER), steps.length);
     if (!pick && !fitting.length) return { reply: null, steps, message, stopped: true };
     for (const call of fitting) {
-      const tool = tools.find((item) => item.name === call.name);
+      let tool = tools.find((item) => item.name === call.name);
       if (!tool) {
         steps.push({ ...call, result: null, error: strings.ask_agent_unknown });
         continue;
+      }
+      if (tool.off) {
+        // Switched off on the MCP page: the admin turns it on first (the same switch), or the step is declined.
+        onProgress({ steps: steps.slice(), message, running: null });
+        let fresh: AgentTool[] | null = null;
+        try {
+          fresh = turnOn ? await turnOn(call, tool) : null;
+        } catch (error) {
+          steps.push({ ...call, result: null, error: error instanceof Error && error.message ? error.message : strings.ask_agent_turn_on_failed });
+          continue;
+        }
+        const now = fresh?.find((item) => item.name === call.name);
+        if (!fresh || !now || now.off) {
+          steps.push({ ...call, result: null, declined: true });
+          continue;
+        }
+        tools = fresh;
+        tool = now;
+        sent = sent.map((item) => fresh?.find((other) => other.name === item.name) ?? item);
       }
       let approved = false;
       if (needsApproval(tool)) {
@@ -457,7 +552,7 @@ export async function runAgentLoop({ tools, pageTools = [], apps = [], ask, run,
     if (pick) {
       // The picked app's tools from now on; an unknown app leaves only the tools already used, so the model answers.
       const app = isObject(pick.input) ? pick.input.app : undefined;
-      sent = pickedTools(tools, app, steps) ?? tools.filter((tool) => steps.some((step) => step.name === tool.name));
+      sent = pickedTools(tools, app, steps, question) ?? tools.filter((tool) => steps.some((step) => step.name === tool.name));
     }
   }
 }

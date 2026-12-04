@@ -338,7 +338,7 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
       ) : (
         message.content && <AnswerMarkdown text={message.content} />
       )}
-      {message.approval && <ApprovalCard text={message.approval.text} onAnswer={onApprove} />}
+      {message.approval && <ApprovalCard text={message.approval.text} kind={message.approval.kind} onAnswer={onApprove} />}
       {!message.working && (
         <Box sx={{ mt: "2px !important", ml: -0.5 }}>
           <MessageActions text={message.content} at={message.at} now={now} align="left" />

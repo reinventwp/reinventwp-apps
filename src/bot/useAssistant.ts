@@ -13,6 +13,7 @@ import {
   questionBody,
   runAgentLoop,
   runAgentTool,
+  turnOnAgentTools,
   stepLine,
   type AssistantReply,
   type StepView,
@@ -94,8 +95,8 @@ export interface ChatMessage {
   steps?: StepView[];
   /** Still working through tool calls; the answer replaces `content` when it arrives. */
   working?: boolean;
-  /** A change waiting for the admin's Approve or Decline. */
-  approval?: { id: string; text: string };
+  /** A change waiting for the admin's Approve or Decline, or ("turn_on") a switched-off tool waiting for Turn it on. */
+  approval?: { id: string; text: string; kind?: "approve" | "turn_on" };
 }
 
 const STORAGE_KEY = "reinventwp_apps_assistant";
@@ -345,6 +346,7 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
             tools,
             pageTools: pageTools.map((tool) => tool.name),
             apps,
+            question,
             ask,
             run: async (call, approved) => {
               const own = pageTool(call.name);
@@ -357,6 +359,18 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
                 const text = pageTool(call.name)?.approval?.(call.input) || approvalText(tool, call, appName(call.name, apps));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text } }));
               }),
+            turnOn: async (call, tool) => {
+              const yes = await new Promise<boolean>((resolve) => {
+                approvalRef.current = resolve;
+                const text = strings.ask_agent_turn_on_text.replace("%s", tool.label);
+                setMessages((current) => patchWorking(current, { approval: { id: call.id, text, kind: "turn_on" } }));
+              });
+              if (!yes || !agent) return null;
+              const fresh = await turnOnAgentTools(agent, [tool.name]);
+              // The next question starts from the new switches too.
+              agentTools = Promise.resolve(fresh.length ? fresh : null);
+              return fresh;
+            },
             onProgress: (progress) => {
               setRunning(progress.running ? (tools.find((tool) => tool.name === progress.running?.name)?.label ?? progress.running.name) : null);
               setMessages((current) => patchWorking(current, { content: progress.message, steps: views(progress.steps) }));
