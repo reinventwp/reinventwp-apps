@@ -18,7 +18,8 @@ export interface StepView {
   id: string;
   name: string;
   text: string;
-  status: "done" | "failed" | "declined";
+  /** skipped: a read that failed while the answer came anyway (shown grey, not as an error). */
+  status: "done" | "failed" | "declined" | "skipped";
   /** A change Auto made without asking: where it can be undone (AI Agent's Usage list). */
   undoUrl?: string;
 }
@@ -237,6 +238,11 @@ const PAST: Record<string, string> = {
   read: "Read",
   fetch: "Fetched",
   show: "Showed",
+  activate: "Activated",
+  deactivate: "Deactivated",
+  install: "Installed",
+  enable: "Enabled",
+  disable: "Disabled",
 };
 
 /** A scan's progress in percent, when the result reports one. */
@@ -274,17 +280,28 @@ function singular(text: string): string {
  * trash"; the label in the past tense with the result's count, or the label as it is.
  */
 export function stepLine(step: AgentStep, tool?: AgentTool): StepView {
+  const view = stepLineOnly(step, tool);
+  // Any change AI Agent's journal can undo shows its Undo, approved or made by Auto.
+  return view.status === "done" && step.undo && !view.undoUrl ? { ...view, undoUrl: step.undo } : view;
+}
+
+function stepLineOnly(step: AgentStep, tool?: AgentTool): StepView {
   const label = tool?.label || humanize(step.name);
   const base = { id: step.id, name: step.name };
   // Auto ran it without a card: AI Agent's own line ("Changed the excerpt of: Hello world") and its Undo.
   if (step.auto?.text && !step.error) return { ...base, text: step.auto.text, status: "done", ...(step.auto.url && { undoUrl: step.auto.url }) };
-  if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, label), status: "declined" };
+  const asRest = restLine(step);
+  if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, asRest?.ask ?? label), status: "declined" };
+  if (asRest && !step.error) return { ...base, text: asRest.done, status: "done" };
   if (step.error) {
     const error = step.error.length > 120 ? `${step.error.slice(0, 119)}…` : step.error;
     return { ...base, text: fill(strings.ask_agent_failed, label, error), status: "failed" };
   }
   const [verb, ...words] = label.trim().split(/\s+/);
   const past = PAST[verb.toLowerCase()];
+  // A plugin switched on or off names the plugin: "Activated Reinvent Image Zoom" (#36).
+  const switched = pluginSwitches([step])[0];
+  if (past && switched) return { ...base, text: `${past} ${switched.slug.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")}`, status: "done" };
   if (!past) return { ...base, text: label, status: "done" };
   const rest = words.join(" ");
   // A status check reports progress and totals of its own; its line stays "Checked status".
@@ -298,6 +315,102 @@ export function stepLine(step: AgentStep, tool?: AgentTool): StepView {
   // "Moved to trash" has no noun to count, so it gets one: "Moved 12 files to trash".
   const plain = !rest || /^(to|from|into|in|out|back|on|off)\b/i.test(rest) ? [countText(count, step.name), rest] : [count, count === 1 ? singular(rest) : rest];
   return { ...base, text: [past, ...plain].filter((part) => part !== "").join(" "), status: "done" };
+}
+
+/** The REST API's collections in words: [one, many]. */
+const REST_NOUNS: Record<string, [string, string]> = {
+  posts: ["post", "posts"],
+  pages: ["page", "pages"],
+  media: ["media item", "media items"],
+  categories: ["category", "categories"],
+  tags: ["tag", "tags"],
+  users: ["user", "users"],
+  comments: ["comment", "comments"],
+  settings: ["the settings", "the settings"],
+  plugins: ["plugin", "plugins"],
+  themes: ["theme", "themes"],
+  menus: ["menu", "menus"],
+  "menu-items": ["menu item", "menu items"],
+  search: ["search result", "search results"],
+  types: ["post type", "post types"],
+  taxonomies: ["taxonomy", "taxonomies"],
+  blocks: ["reusable block", "reusable blocks"],
+};
+
+/** The name in a REST answer: a post's title, a term's or user's name. */
+function restName(result: unknown): string {
+  if (!isObject(result)) return "";
+  const title = isObject(result.title) ? (result.title.rendered ?? result.title.raw) : result.title;
+  const value = typeof title === "string" && title ? title : typeof result.name === "string" ? result.name : "";
+  const text = value.replace(/<[^>]*>/g, "").replace(/&#8217;/g, "’").replace(/&amp;/g, "&").trim();
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+}
+
+/**
+ * A REST API call in words, instead of "Ran API Function": done "Read 16 posts", 'Created the tag "qa-test"',
+ * 'Changed the post "QA draft"', 'Moved the post "Old" to the trash'; ask (for Declined) "change post 2135". Null for
+ * other tools.
+ */
+export function restLine(step: AgentStep): { done: string; ask: string } | null {
+  const input = step.input;
+  if (!isObject(input) || typeof input.route !== "string") return null;
+  const method = typeof input.method === "string" ? input.method.toUpperCase() : "GET";
+  const match = /^\/wp\/v2\/([a-z-]+)(?:\/(\d+|me))?/i.exec(input.route.split("?")[0]);
+  const [one, many] = match ? (REST_NOUNS[match[1].toLowerCase()] ?? [match[1].replace(/s$/, ""), match[1]]) : ["site data", "site data"];
+  const id = match?.[2];
+  const name = restName(step.result);
+  const item = id === "me" ? "your profile" : id ? (name ? `the ${one} "${name}"` : `${one} ${id}`) : "";
+  if (method === "GET") {
+    if (item) return { done: `Read ${item}`, ask: `read ${item}` };
+    const count = Array.isArray(step.result) ? step.result.length : null;
+    const text = count === null ? `Read ${many}` : `Read ${count} ${count === 1 ? one : many}`;
+    return { done: text, ask: `read ${many}` };
+  }
+  if (method === "DELETE") {
+    const what = item || many;
+    const trashed = isObject(step.result) && step.result.status === "trash";
+    return { done: trashed ? `Moved ${what} to the trash` : `Deleted ${what}`, ask: `delete ${what}` };
+  }
+  if (item) return { done: `Changed ${item}`, ask: `change ${item}` };
+  if (one === "the settings") return { done: "Changed the settings", ask: "change the settings" };
+  const created = name ? `the ${one} "${name}"` : `a ${one}`;
+  return { done: `Created ${created}`, ask: `create a ${one}` };
+}
+
+/**
+ * Once an answer came, a read that failed was only one way to find it: its line turns into a grey "Couldn't read …,
+ * so answered without it" instead of a red error (#3, #6, #46). Failed changes stay red.
+ */
+export function settleOptionalSteps(views: StepView[], steps: AgentStep[], tools: AgentTool[]): StepView[] {
+  return views.map((view, index) => {
+    const step = steps[index];
+    if (view.status !== "failed" || !step) return view;
+    const tool = tools.find((item) => item.name === step.name);
+    const asRest = restLine(step);
+    const read = asRest ? asRest.ask.startsWith("read ") : tool?.readonly === true;
+    if (!read) return view;
+    const what = asRest?.ask ?? (tool?.label || humanize(step.name)).replace(/^./, (first) => first.toLowerCase());
+    return { ...view, text: fill(strings.ask_agent_skipped, what), status: "skipped" };
+  });
+}
+
+/**
+ * Plugins the assistant switched on or off in these steps, as { slug, state }, so the cards in the chat and the hub
+ * show the new state (#36: a card said "now active" under an Activate button).
+ */
+export function pluginSwitches(steps: AgentStep[]): Array<{ slug: string; state: "active" | "inactive" }> {
+  const found = new Map<string, "active" | "inactive">();
+  for (const step of steps) {
+    if (step.error || step.declined || !isObject(step.input)) continue;
+    const switched = /(?:^|\/)(?:wp[-_])?(activate|deactivate)[-_]plugin$/.exec(step.name);
+    const viaRest = typeof step.input.route === "string" && /^\/wp\/v2\/plugins\//.test(step.input.route) && isObject(step.input.data) ? step.input.data.status : undefined;
+    const state = switched ? (switched[1] === "activate" ? "active" : "inactive") : viaRest === "active" || viaRest === "inactive" ? viaRest : null;
+    if (!state) continue;
+    const named = typeof step.input.plugin === "string" ? step.input.plugin : typeof step.input.slug === "string" ? step.input.slug : typeof step.input.route === "string" ? step.input.route.replace(/^\/wp\/v2\/plugins\//, "") : "";
+    const slug = decodeURIComponent(named).split("/")[0].replace(/\.php$/, "");
+    if (slug) found.set(slug, state);
+  }
+  return [...found].map(([slug, state]) => ({ slug, state }));
 }
 
 /** "Posts" → "posts" in WordPress' Title Case labels; "SEO" and "API" stay. */
@@ -327,10 +440,21 @@ function countedLine(past: string, rest: string, count: number, name: string): s
   return `${past === "Searched" ? "Found" : past} ${count} ${count === 1 ? singularLast(noun) : noun}`;
 }
 
+/**
+ * A question asked on another admin screen than the one open now: the history says so, so the model doesn't read its
+ * earlier answer about that screen as a mistake ("I gave the wrong title earlier", #2).
+ */
+export function askedElsewhere(content: string, page: string | undefined, current: string): string {
+  return page && current && page !== current ? `${fill(strings.ask_agent_history_other_page, page)}\n${content}` : content;
+}
+
 /** The history turn for an answer that acted on the site, so a follow-up knows what was done. */
 export function historyContent(content: string, steps: StepView[] | undefined): string {
   const done = steps?.filter((step) => step.status === "done").map((step) => step.text) ?? [];
-  return done.length ? `${fill(strings.ask_agent_history, done.join("; "))}\n${content}` : content;
+  // A Not now answered that question only; said so, so the model asks again when a new question needs the tool.
+  const declined = steps?.filter((step) => step.status === "declined").map((step) => step.text.replace(/^[^:]*:\s*/, "")) ?? [];
+  const notes = [done.length ? fill(strings.ask_agent_history, done.join("; ")) : "", declined.length ? fill(strings.ask_agent_history_declined, declined.join("; ")) : ""].filter(Boolean);
+  return notes.length ? `${notes.join("\n")}\n${content}` : content;
 }
 
 export interface QuestionInput {
@@ -400,6 +524,8 @@ export interface ToolOutcome {
   auto?: { text: string; url?: string };
   /** Only a check (nothing ran): "read" or "auto"; a change that asks answers with `approval` instead. */
   check?: string;
+  /** The journal can undo it: where its Undo is. */
+  undo?: string;
 }
 
 /** The question and step a call belongs to: AI Agent counts Auto's changes by them (5 a step, 20 a question). */
@@ -435,7 +561,8 @@ export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, a
     }
     if (check) return { result: null, check: typeof body.check === "string" ? body.check : "read" };
     const auto = isObject(body.auto) && typeof body.auto.text === "string" && body.auto.text ? { text: body.auto.text.slice(0, 200), ...(typeof body.auto.url === "string" && { url: body.auto.url }) } : undefined;
-    return { result: body.result ?? null, ...(auto && { auto }) };
+    const undo = typeof body.undo === "string" && body.undo ? body.undo : undefined;
+    return { result: body.result ?? null, ...(auto && { auto }), ...(undo && { undo }) };
   } catch {
     return { result: null, error: strings.ask_agent_error };
   }
@@ -469,9 +596,29 @@ export const APP_PICKER = "reinventwp-apps/use-app";
 /** A tool's plugin slug ("reinvent-database-cleaner" for "reinvent-database-cleaner/clean"). */
 const toolApp = (name: string) => name.split("/")[0];
 
+/** Most tools one Turn it on card names. */
+const TURN_ON_MAX = 6;
+
+/**
+ * The switched-off tools one Turn it on card turns on: the one called, the other switched-off tools of the same plugin
+ * that were sent with this question, and switched-off tools called later in the same step. WordPress' own tools are
+ * many areas in one app, so only this step's calls join it there.
+ */
+export function turnOnGroup(tool: AgentTool, tools: AgentTool[], sent: AgentTool[], later: AgentToolCall[]): AgentTool[] {
+  const app = toolApp(tool.name);
+  // Reads first: a question that reads shouldn't be asked to switch on the plugin's settings or delete tools.
+  const same = app === "wordpress" ? [] : sent.filter((item) => item.off && item.name !== tool.name && toolApp(item.name) === app).sort((a, b) => Number(b.readonly) - Number(a.readonly));
+  const called = later.map((call) => tools.find((item) => item.name === call.name)).filter((item): item is AgentTool => Boolean(item?.off) && item?.name !== tool.name);
+  const group = [tool];
+  for (const item of [...called, ...same]) {
+    if (group.length < TURN_ON_MAX && !group.some((other) => other.name === item.name)) group.push(item);
+  }
+  return group;
+}
+
 /** Tool groups that aren't hub apps: AI Agent's MCP tools for WordPress itself (1.1.0). */
 const GROUPS: Record<string, { name: string; description: string }> = {
-  wordpress: { name: "WordPress", description: "WordPress itself: posts, pages, media, users, settings, SEO fields, plugins, themes, updates" },
+  wordpress: { name: "WordPress", description: "The site itself: posts, pages, media, users, plugins, settings, SEO, audits, health, speed" },
   core: { name: "WordPress core abilities", description: "site, user and environment info" },
 };
 
@@ -526,13 +673,46 @@ export function appPicker(tools: AgentTool[], apps: HubApp[] = []): AgentTool {
   };
 }
 
+/** Most tools matched to the question that ride along with the app picker in the first request. */
+export const FIRST_MATCHES = 8;
+
+/** Question words too common to say which tool fits. */
+const COMMON = new Set(["the", "and", "for", "which", "what", "have", "are", "with", "this", "that", "how", "can", "doe", "show", "any", "from", "you", "your", "all", "not", "there", "about", "into", "why", "get", "list", "see"]);
+
 /**
- * The tools sent with the first request: all of them when they fit, otherwise the open page's own tools and the
- * app picker.
+ * The tools that clearly fit a question, best first: a word of the question in the tool's name or label counts 2, in
+ * its description 1, and a description that quotes the question 10; a tool needs 3. Switched-off tools come after on
+ * ones.
  */
-export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: HubApp[] = []): AgentTool[] {
+export function matchingTools(tools: AgentTool[], question = "", max = FIRST_MATCHES): AgentTool[] {
+  const asked = [...words(question)].filter((word) => !COMMON.has(word));
+  if (!asked.length) return [];
+  // A tool whose description quotes the question itself ("For questions like 'which posts have no featured image?'").
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const quoted = plain(question);
+  return tools
+    .map((tool, index) => {
+      const named = words(`${tool.name.split("/")[1] ?? tool.name} ${tool.label}`);
+      const told = words(tool.description ?? "");
+      const score = asked.reduce((sum, word) => sum + (named.has(word) ? 2 : 0) + (told.has(word) ? 1 : 0), 0) + (quoted.split(" ").length > 2 && plain(tool.description ?? "").includes(quoted) ? 10 : 0);
+      return { tool, index, score };
+    })
+    .filter((item) => item.score >= 3)
+    .sort((a, b) => b.score - a.score || Number(a.tool.off === true) - Number(b.tool.off === true) || a.index - b.index)
+    .slice(0, max)
+    .map((item) => item.tool);
+}
+
+/**
+ * The tools sent with the first request: all of them when they fit, otherwise the open page's own tools, the tools
+ * that clearly fit the question (so "which posts have no featured image?" can call the posts check at once, with no
+ * app to pick first) and the app picker.
+ */
+export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: HubApp[] = [], question = ""): AgentTool[] {
   if (tools.length <= MAX_TOOLS) return tools;
-  return [...tools.filter((tool) => pageTools.includes(tool.name)).slice(0, MAX_TOOLS - 1), appPicker(tools, apps)];
+  const page = tools.filter((tool) => pageTools.includes(tool.name));
+  const matched = matchingTools(tools, question).filter((tool) => !page.includes(tool));
+  return [...page, ...matched].slice(0, MAX_TOOLS - 1).concat(appPicker(tools, apps));
 }
 
 /**
@@ -567,7 +747,7 @@ export interface AgentLoop {
    * A tool switched off on the MCP page: shows the "Turn it on" card and waits for the admin. The fresh tool list
    * when it was turned on, null when the admin said not now; throws when turning it on failed.
    */
-  turnOn?: (call: AgentToolCall, tool: AgentTool) => Promise<AgentTool[] | null>;
+  turnOn?: (call: AgentToolCall, tool: AgentTool, group: AgentTool[]) => Promise<AgentTool[] | null>;
   /** The steps so far, the model's short message and the tool now running, for the chat. */
   onProgress: (progress: { steps: AgentStep[]; message: string; running: AgentToolCall | null }) => void;
 }
@@ -588,10 +768,12 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
   // Calls approved together on one card when Auto's limit was reached (only ones AI Agent said Auto would run).
   const groupApproved = new Set<string>();
   const groupDeclined = new Set<string>();
+  // Switched-off tools whose Turn it on card got Not now: declined for this question only.
+  const offDeclined = new Set<string>();
   const turn = turnId();
   let round = -1;
   // With more tools than fit, the model first picks an app (once per question; that call isn't a step).
-  let sent = firstTools(tools, pageTools, apps);
+  let sent = firstTools(tools, pageTools, apps, question);
   let message = "";
   for (;;) {
     const reply = await ask(steps.slice(), sent);
@@ -610,18 +792,26 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
         steps.push({ ...call, result: null, error: strings.ask_agent_unknown });
         continue;
       }
+      if (tool.off && offDeclined.has(tool.name)) {
+        // Not now on this question's Turn it on card covered it: no second card.
+        steps.push({ ...call, result: null, declined: true });
+        continue;
+      }
       if (tool.off) {
         // Switched off on the MCP page: the admin turns it on first (the same switch), or the step is declined.
+        // One card names every switched-off tool of the same plugin the question may need, and this step's others.
+        const offGroup = turnOnGroup(tool, tools, sent, fitting.slice(index + 1));
         onProgress({ steps: steps.slice(), message, running: null });
         let fresh: AgentTool[] | null = null;
         try {
-          fresh = turnOn ? await turnOn(call, tool) : null;
+          fresh = turnOn ? await turnOn(call, tool, offGroup) : null;
         } catch (error) {
           steps.push({ ...call, result: null, error: error instanceof Error && error.message ? error.message : strings.ask_agent_turn_on_failed });
           continue;
         }
         const now = fresh?.find((item) => item.name === call.name);
         if (!fresh || !now || now.off) {
+          offGroup.forEach((item) => offDeclined.add(item.name));
           steps.push({ ...call, result: null, declined: true });
           continue;
         }
@@ -644,7 +834,7 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
           onProgress({ steps: steps.slice(), message, running: call });
           const first = await run(call, false, at);
           if (first.approval === undefined) {
-            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }), ...(first.auto && { auto: first.auto }) });
+            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }), ...(first.auto && { auto: first.auto }), ...(first.undo && { undo: first.undo }) });
             onProgress({ steps: steps.slice(), message, running: null });
             continue;
           }
@@ -681,7 +871,7 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
       }
       onProgress({ steps: steps.slice(), message, running: call });
       const outcome = await run(call, approved, at);
-      steps.push({ ...call, result: outcome.result ?? null, ...(outcome.error && { error: outcome.error }) });
+      steps.push({ ...call, result: outcome.result ?? null, ...(outcome.error && { error: outcome.error }), ...(outcome.undo && { undo: outcome.undo }) });
       onProgress({ steps: steps.slice(), message, running: null });
     }
     if (pick) {

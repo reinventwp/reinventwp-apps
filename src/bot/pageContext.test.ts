@@ -46,6 +46,14 @@ describe("htmlText", () => {
 });
 
 describe("postContent", () => {
+  it("counts words the way the editor does when WordPress' counter is there (#4)", () => {
+    const win = { wp: { wordcount: { count: (_html: string, type: string) => (type === "words" ? 1579 : 0) } } } as unknown as Window;
+    expect(postContent("<p>one two three</p>", win as never).words).toBe(1579);
+    // Without it: words between spaces.
+    expect(postContent("<p>one two</p><p>three</p>").words).toBe(3);
+    expect(postContent("").words).toBe(0);
+  });
+
   it("sends a long post whole, apart from the page text's budget", () => {
     const words = "word ".repeat(2000).trim(); // 9,999 characters, like a 1,600-word post
     const post = postContent(`<p>${words}</p>`);

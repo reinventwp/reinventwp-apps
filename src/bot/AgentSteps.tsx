@@ -1,6 +1,7 @@
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Box, Button, Link, Stack, Typography } from "@mui/material";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
@@ -10,6 +11,7 @@ const ICONS = {
   done: <CheckRoundedIcon sx={{ fontSize: 15, color: "success.main" }} />,
   failed: <ErrorOutlineRoundedIcon sx={{ fontSize: 15, color: "error.main" }} />,
   declined: <BlockRoundedIcon sx={{ fontSize: 15, color: "text.disabled" }} />,
+  skipped: <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled" }} />,
 };
 
 /** What the assistant did on the site, one short line per tool: "✓ Listed 12 unused files". */

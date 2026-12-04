@@ -44,7 +44,7 @@ describe("MCP tools in the assistant (AI Agent 1.1.0)", () => {
 
   it("names WordPress' own tools in the app picker", () => {
     const picker = appPicker([SITE_INFO, { ...SITE_INFO, name: "reinvent-watermark/get-status" }], []);
-    expect(picker.description).toContain("WordPress (wordpress): WordPress itself");
+    expect(picker.description).toContain("WordPress (wordpress): The site itself");
   });
 
   it("asks Turn it on for a switched-off tool, then runs it with the fresh list", async () => {

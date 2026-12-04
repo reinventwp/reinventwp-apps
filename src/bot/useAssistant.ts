@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { APP_CHANGED } from "../appSwitch";
+import { APP_CHANGED, announceApp } from "../appSwitch";
 import strings from "../strings";
 import type { HubApp } from "../types";
 import {
@@ -8,11 +8,14 @@ import {
   askRequest,
   compactSteps,
   fetchAgentTools,
+  askedElsewhere,
   historyContent,
   MAX_STEPS,
   questionBody,
   runAgentLoop,
   runAgentTool,
+  pluginSwitches,
+  settleOptionalSteps,
   turnOnAgentTools,
   stepLine,
   type AssistantReply,
@@ -24,7 +27,7 @@ import { fileSummary, type PreparedFile } from "./textFile";
 import { newChat, questionSession } from "./visitor";
 import { fetchUsage, readUsage, type AssistantUsage } from "./usage";
 import { embedStore } from "./embed";
-import { safePageContext } from "./pageContext";
+import { pageLabel, safePageContext } from "./pageContext";
 import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig, PageTool } from "./types";
 
 /** A settings screen of a suggested app; its card links straight to it. */
@@ -76,6 +79,8 @@ export interface ChatMessage {
   content: string;
   /** When it was sent (ms); chats from before times were kept have none. */
   at?: number;
+  /** The admin screen a question was asked on (pageLabel), so history can tell screens apart. */
+  page?: string;
   /** Small previews of the screenshots the user attached (kept in sessionStorage). */
   images?: string[];
   /** The shrunk screenshots, for viewing full size; in memory only, so not after a reload. */
@@ -277,13 +282,16 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
     async (text: string, images: PreparedImage[] = [], file: PreparedFile | null = null) => {
       const question = text.trim();
       if ((!question && !images.length && !file) || loading) return;
+      // What the admin sees on the open page, read once per question; the assistant only looks, it never clicks or types.
+      const context = surface === "wp-admin" ? safePageContext() : null;
+      const page = pageLabel(context);
       // Earlier screenshots and files aren't sent again; the history only says one was there.
       const history = messages
         .filter((message) => !message.failed)
         .slice(-HISTORY_TURNS)
-        .map(({ role, content, images: attached, file: sent, steps }) => ({
+        .map(({ role, content, images: attached, file: sent, steps, page: askedOn }) => ({
           role,
-          content: [historyContent(content, steps), attached?.length ? "(image)" : "", sent ? `(file: ${sent.name})` : ""].filter(Boolean).join(" "),
+          content: [askedElsewhere(historyContent(content, steps), askedOn, page), attached?.length ? "(image)" : "", sent ? `(file: ${sent.name})` : ""].filter(Boolean).join(" "),
         }));
       setMessages((current) => [
         ...current,
@@ -291,6 +299,7 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
           role: "user",
           content: question,
           at: Date.now(),
+          ...(page && { page }),
           ...(images.length && { images: images.map((image) => image.preview), full: images.map(imageSrc) }),
           ...(file && { file: { name: file.name, summary: fileSummary(file) }, fileText: file.text }),
         },
@@ -304,8 +313,6 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       const merged = [...pageTools, ...(siteTools ?? []).filter((tool) => !pageTools.some((item) => item.name === tool.name))];
       const tools = merged.length ? merged : null;
       const pageTool = (name: string) => pageTools.find((tool) => tool.name === name);
-      // What the admin sees on the open page, read once per question; the assistant only looks, it never clicks or types.
-      const context = surface === "wp-admin" ? safePageContext() : null;
       /** One request to Services (through AI Agent's bot/ask when it's there); with site tools, the steps so far go along. */
       const ask = async (steps: AgentStep[], sent: AgentTool[] | null = tools): Promise<AssistantReply> => {
         const [askUrl, init] = askRequest(
@@ -363,14 +370,15 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
                 const text = siteText || pageTool(call.name)?.approval?.(call.input) || approvalText(tool, call, appName(call.name, apps));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text } }));
               }),
-            turnOn: async (call, tool) => {
+            turnOn: async (call, tool, group) => {
+              const named = group.length ? group : [tool];
               const yes = await new Promise<boolean>((resolve) => {
                 approvalRef.current = resolve;
-                const text = strings.ask_agent_turn_on_text.replace("%s", tool.label);
+                const text = (named.length > 1 ? strings.ask_agent_turn_on_text_many : strings.ask_agent_turn_on_text).replace("%s", named.map((item) => item.label).join(", "));
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text, kind: "turn_on" } }));
               });
               if (!yes || !agent) return null;
-              const fresh = await turnOnAgentTools(agent, [tool.name]);
+              const fresh = await turnOnAgentTools(agent, named.map((item) => item.name));
               // The next question starts from the new switches too.
               agentTools = Promise.resolve(fresh.length ? fresh : null);
               return fresh;
@@ -380,8 +388,13 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
               setMessages((current) => patchWorking(current, { content: progress.message, steps: views(progress.steps) }));
             },
           });
+          // A plugin the assistant switched on or off: its cards (here and on the hub) and the tool list follow.
+          for (const { slug, state } of pluginSwitches(outcome.steps)) {
+            const app = apps.find((item) => item.slug === slug);
+            if (app && app.state !== state) announceApp({ ...app, state });
+          }
           reply = outcome.reply;
-          steps = outcome.steps.length ? views(outcome.steps) : undefined;
+          steps = outcome.steps.length ? (reply ? settleOptionalSteps(views(outcome.steps), outcome.steps, tools) : views(outcome.steps)) : undefined;
           if (outcome.stopped) stopped = [outcome.message, strings.ask_agent_stopped.replace("%d", String(MAX_STEPS))].filter(Boolean).join("\n\n");
         } else {
           reply = await ask([]);

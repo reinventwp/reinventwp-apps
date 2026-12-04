@@ -26,6 +26,10 @@ export interface PagePost {
   content: string;
   /** Characters of the whole content; more than content's length when it was cut. */
   length: number;
+  /** Words, counted the way the editor's own outline counts them (wp.wordcount), so "how many words" matches it. */
+  words: number;
+  /** The post's slug as the editor has it ("" for a new post). */
+  slug: string;
 }
 
 export interface PageContext {
@@ -96,7 +100,10 @@ type Win = Window & {
   pagenow?: string;
   typenow?: string;
   adminpage?: string;
-  wp?: { data?: { select?: (store: string) => Record<string, (...args: unknown[]) => unknown> | undefined } };
+  wp?: {
+    data?: { select?: (store: string) => Record<string, (...args: unknown[]) => unknown> | undefined };
+    wordcount?: { count?: (text: string, type: string) => number };
+  };
   tinymce?: { get?: (id: string) => { getContent?: (options: { format: string }) => string; isHidden?: () => boolean } | null };
 };
 
@@ -108,10 +115,23 @@ function screenOf(win: Win): string {
   return type && !now.includes(type) ? `${now} (${type})` : now;
 }
 
-/** A post's content as plain text, cut at POST_CONTENT_MAX, with the whole length so a cut can be told. */
-export function postContent(html: string): Pick<PagePost, "content" | "length"> {
+/**
+ * A post's content as plain text, cut at POST_CONTENT_MAX, with the whole length so a cut can be told, and its word
+ * count: WordPress' own counter when the page has it (the number the editor shows), else words between spaces.
+ */
+export function postContent(html: string, win?: Win): Pick<PagePost, "content" | "length" | "words"> {
   const whole = htmlText(html).replace(/\s+/g, " ").trim();
-  return { content: clip(whole, POST_CONTENT_MAX), length: whole.length };
+  const counter = win?.wp?.wordcount?.count;
+  let words = whole ? whole.split(" ").length : 0;
+  if (typeof counter === "function") {
+    try {
+      const counted = counter(html, "words");
+      if (typeof counted === "number" && Number.isFinite(counted)) words = counted;
+    } catch {
+      // The plain count stays.
+    }
+  }
+  return { content: clip(whole, POST_CONTENT_MAX), length: whole.length, words };
 }
 
 /** The post open in the block editor, from its data store. */
@@ -126,7 +146,8 @@ function blockEditorPost(win: Win): PagePost | undefined {
     type: String(editor.getCurrentPostType?.() ?? ""),
     title: clip(String(attr("title") ?? ""), 300),
     status: String(attr("status") ?? ""),
-    ...postContent(content),
+    slug: clip(String(attr("slug") ?? ""), 200),
+    ...postContent(content, win),
   };
 }
 
@@ -142,7 +163,8 @@ function classicEditorPost(doc: Document, win: Win): PagePost | undefined {
     type: value("#post_type"),
     title: clip(value("#title"), 300),
     status: value("#original_post_status") || value("#hidden_post_status"),
-    ...postContent(html),
+    slug: clip(value("#post_name"), 200),
+    ...postContent(html, win),
   };
 }
 
@@ -214,6 +236,13 @@ export function readPageContext(doc: Document = document, win: Win = window as W
 }
 
 /** readPageContext that never breaks a question: a page the reader trips on is sent without its context. */
+/** The screen in a few words, for telling questions asked on different screens apart: 'the post "Hello" (ID 12)'. */
+export function pageLabel(context: PageContext | null): string {
+  if (!context) return "";
+  if (context.post) return `the ${context.post.type || "post"} "${context.post.title || "(no title)"}" (ID ${context.post.id})`;
+  return [context.title, context.screen && `(${context.screen})`].filter(Boolean).join(" ");
+}
+
 export function safePageContext(): PageContext | null {
   try {
     return readPageContext();

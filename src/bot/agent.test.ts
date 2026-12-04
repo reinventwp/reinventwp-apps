@@ -127,7 +127,10 @@ describe("step lines", () => {
 
   it("tells the next question what was done", () => {
     const steps = [stepLine(step("move-to-trash", { moved: 2 }), byName("move-to-trash")), stepLine(step("restore", null, { declined: true }), byName("restore"))];
-    expect(historyContent("Done.", steps)).toBe("Done on this site: Moved 2 files to the Media Cleanup trash.\nDone.");
+    // A Not now goes along too, marked as that question's only (#41: it must not stop the next question).
+    expect(historyContent("Done.", steps)).toBe(
+      `Done on this site: Moved 2 files to the Media Cleanup trash.\nThe admin said Not now to: ${byName("restore")?.label}. That was for that question only; a new question that needs it asks again.\nDone.`,
+    );
     expect(historyContent("Hi", undefined)).toBe("Hi");
   });
 });

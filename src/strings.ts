@@ -168,10 +168,11 @@ const strings = {
   ask_agent_wants: "The assistant wants to:",
   ask_agent_approve: "Approve",
   ask_agent_decline: "Decline",
-  ask_agent_needs: "To answer, the assistant needs a tool that's switched off:",
+  ask_agent_needs: "To answer, the assistant needs something that's switched off:",
   ask_agent_turn_on: "Turn it on",
   ask_agent_not_now: "Not now",
   ask_agent_turn_on_text: "%s\nIt's off on the MCP page. Turning it on lets the assistant and the apps you connected use it.",
+  ask_agent_turn_on_text_many: "%s\nThey're off on the MCP page. Turning them on lets the assistant and the apps you connected use them.",
   ask_agent_turn_on_failed: "The tool couldn't be turned on. Please try again on the MCP page.",
   ask_agent_declined: "Declined: %s",
   ask_agent_limit: "%s\nApprove these %d changes: %s?",
@@ -189,6 +190,7 @@ const strings = {
   ask_mode_saved: "Saved for you on this site.",
   ask_mode_error: "Couldn't save. Please try again.",
   ask_agent_failed: "%s failed: %s",
+  ask_agent_skipped: "Couldn't %s, so answered without it",
   ask_agent_move_trash: "Move %s to %s (you can restore them)",
   ask_agent_restore: "Restore %s from %s",
   ask_agent_stopped: "Stopped after %d steps.",
@@ -196,6 +198,8 @@ const strings = {
   ask_agent_unknown: "This tool isn't available on this site.",
   ask_agent_error: "The tool couldn't run. Please try again.",
   ask_agent_history: "Done on this site: %s.",
+  ask_agent_history_other_page: "(Asked on another screen: %s. That answer was about that screen; the page context now is a different one.)",
+  ask_agent_history_declined: "The admin said Not now to: %s. That was for that question only; a new question that needs it asks again.",
 };
 
 /** What the ask field types in turn, to show what the assistant helps with. The first is shown with reduced motion. */

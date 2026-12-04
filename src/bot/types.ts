@@ -108,4 +108,6 @@ export interface AgentStep {
   declined?: true;
   /** AI Agent ran it without the Approve card (Auto): the step's line and where it can be undone. */
   auto?: { text: string; url?: string };
+  /** A change AI Agent's journal can undo (approved or Auto): where its Undo is (AI Agent › MCP › Usage). */
+  undo?: string;
 }
