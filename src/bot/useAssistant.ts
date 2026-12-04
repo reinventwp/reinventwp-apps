@@ -358,6 +358,7 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
             pageTools: pageTools.map((tool) => tool.name),
             apps,
             question,
+            screen: context?.screen ?? "",
             ask,
             run: async (call, approved, at, check) => {
               const own = pageTool(call.name);

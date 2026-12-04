@@ -662,7 +662,7 @@ export function appPicker(tools: AgentTool[], apps: HubApp[] = []): AgentTool {
     const about = (app?.description ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
     return `${app?.name ?? slug} (${slug})${about ? `: ${about}` : ""}`;
   });
-  const intro = "This site's apps have more tools than fit in one request. To act on the site, first pick the one app the admin's question is about; its tools load for the rest of this question (one app per question). Apps: ";
+  const intro = "Only when none of the tools you have fit the question: this site has more apps and tools than fit in one request. Pick the one app the question is about; its tools load for the rest of this question (one app per question). Apps: ";
   return {
     name: APP_PICKER,
     label: "Choose an app",
@@ -703,16 +703,35 @@ export function matchingTools(tools: AgentTool[], question = "", max = FIRST_MAT
     .map((item) => item.tool);
 }
 
+/** The REST API tool: reads and changes anything the REST API reaches, so it's sent whenever WordPress' tools are. */
+export const REST_TOOL = "wordpress/run-api-function";
+
+/** WordPress' own admin screens ("edit (post)", "upload", "plugins"…): their questions are mostly about WordPress itself. */
+const WP_SCREENS = /^(index|dashboard|edit|post|post-new|upload|media-new|edit-comments|comment|users|user-new|user-edit|profile|plugins|plugin-install|themes|theme-install|update-core|tools|site-health|import|export|edit-tags|term|nav-menus|widgets|options|options-[a-z]+)$/;
+
+/** The app an admin screen belongs to: "wordpress" for WordPress' own screens, else none (plugin pages send their page tools). */
+export function screenApp(screen = ""): string | null {
+  return WP_SCREENS.test(screen.split(" ")[0]) ? "wordpress" : null;
+}
+
 /**
- * The tools sent with the first request: all of them when they fit, otherwise the open page's own tools, the tools
- * that clearly fit the question (so "which posts have no featured image?" can call the posts check at once, with no
- * app to pick first) and the app picker.
+ * The tools for every round of a question: all of them when they fit. Otherwise picked here, with no model round for
+ * it (speed plan item 2): the open page's own tools, the tools that clearly fit the question, the REST API tool, then
+ * the open screen's app ranked by the question, up to MAX_TOOLS - 1, and the app picker as the fallback for anything
+ * else. The list stays the same on every round unless the model uses the picker, so the prompt cache stays warm.
  */
-export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: HubApp[] = [], question = ""): AgentTool[] {
+export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: HubApp[] = [], question = "", screen = ""): AgentTool[] {
   if (tools.length <= MAX_TOOLS) return tools;
-  const page = tools.filter((tool) => pageTools.includes(tool.name));
-  const matched = matchingTools(tools, question).filter((tool) => !page.includes(tool));
-  return [...page, ...matched].slice(0, MAX_TOOLS - 1).concat(appPicker(tools, apps));
+  const picked: AgentTool[] = [];
+  const add = (list: AgentTool[]) => {
+    for (const tool of list) if (picked.length < MAX_TOOLS - 1 && !picked.includes(tool)) picked.push(tool);
+  };
+  add(tools.filter((tool) => pageTools.includes(tool.name)));
+  add(matchingTools(tools, question));
+  const app = screenApp(screen);
+  if (app === "wordpress" || picked.some((tool) => toolApp(tool.name) === "wordpress")) add(tools.filter((tool) => tool.name === REST_TOOL));
+  if (app) add(rankTools(tools.filter((tool) => toolApp(tool.name) === app && !tool.off), question));
+  return [...picked, appPicker(tools, apps)];
 }
 
 /**
@@ -737,6 +756,8 @@ export interface AgentLoop {
   apps?: HubApp[];
   /** The admin's question: an app with more tools than fit sends the ones that match it best. */
   question?: string;
+  /** The open admin screen ("edit (post)", "plugins"…): its app's tools go first when they don't all fit. */
+  screen?: string;
   /** Asks Services with the steps so far and the tools for this request; throws when it can't answer. */
   ask: (steps: AgentStep[], tools: AgentTool[]) => Promise<AssistantReply>;
   /** Runs a call; `at` is the question and step (Auto's limits), `check` only asks AI Agent what would happen. */
@@ -759,7 +780,7 @@ export interface AgentLoop {
  * input, so a batch job called again with the same input ("watermark all images", one step per call)
  * continues without asking again, while other ids or items still need their own approval.
  */
-export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = [], question = "", ask, run, approve, turnOn, onProgress }: AgentLoop) {
+export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = [], question = "", screen = "", ask, run, approve, turnOn, onProgress }: AgentLoop) {
   let tools = siteTools;
   const steps: AgentStep[] = [];
   const approvedTools = new Set<string>();
@@ -772,8 +793,8 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
   const offDeclined = new Set<string>();
   const turn = turnId();
   let round = -1;
-  // With more tools than fit, the model first picks an app (once per question; that call isn't a step).
-  let sent = firstTools(tools, pageTools, apps, question);
+  // With more tools than fit, the hub picks them; the model can still pick another app (once per question; not a step).
+  let sent = firstTools(tools, pageTools, apps, question, screen);
   let message = "";
   for (;;) {
     const reply = await ask(steps.slice(), sent);

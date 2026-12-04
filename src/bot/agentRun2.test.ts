@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { APP_PICKER, askedElsewhere, FIRST_MATCHES, firstTools, MAX_TOOLS, matchingTools, pluginSwitches, restLine, runAgentLoop, settleOptionalSteps, stepLine, turnOnGroup } from "./agent";
+import { APP_PICKER, askedElsewhere, FIRST_MATCHES, firstTools, MAX_TOOLS, matchingTools, pluginSwitches, REST_TOOL, restLine, runAgentLoop, screenApp, settleOptionalSteps, stepLine, turnOnGroup } from "./agent";
 import { pageLabel } from "./pageContext";
 import type { AgentTool, AgentToolCall } from "./types";
 
@@ -150,5 +150,39 @@ describe("Questions asked on another screen (#2)", () => {
     expect(pageLabel({ url: "", screen: "post (post)", title: "Edit Post", text: "", controls: [], post: { id: 760, type: "post", title: "TTS", status: "publish", content: "", length: 0, words: 0, slug: "test" } })).toBe('the post "TTS" (ID 760)');
     expect(pageLabel({ url: "", screen: "plugins", title: "Plugins", text: "", controls: [] })).toBe("Plugins (plugins)");
     expect(pageLabel(null)).toBe("");
+  });
+});
+
+describe("No app-picker round (speed plan item 2)", () => {
+  const tool = (name: string, label: string, off = false): AgentTool => ({ name, label, description: "", input_schema: null, readonly: true, destructive: false, ...(off && { off: true }) });
+  const wp = Array.from({ length: 30 }, (_, i) => tool(`wordpress/wp-thing-${i}`, `Thing ${i}`));
+  const PLUGINS = tool("wordpress/wp-list-plugins", "List plugins");
+  const UPDATES = tool("wordpress/wp-list-updates", "List updates");
+  const REST_API = tool(REST_TOOL, "Run API Function");
+  const OFF = tool("wordpress/wp-off", "Plugins off", true);
+  const others = Array.from({ length: 10 }, (_, i) => tool(`reinvent-watermark/tool-${i}`, `Watermark ${i}`));
+  const ALL = [...wp, PLUGINS, UPDATES, REST_API, OFF, ...others];
+
+  it("fills the first request from the open WordPress screen, best match first, with the REST tool and the picker", () => {
+    const sent = firstTools(ALL, [], [], "which plugins have updates?", "plugins");
+    expect(sent).toHaveLength(MAX_TOOLS);
+    expect(sent.slice(0, 3).map((item) => item.name).sort()).toEqual([REST_TOOL, PLUGINS.name, UPDATES.name].sort());
+    expect(sent.map((item) => item.name)).not.toContain(OFF.name);
+    expect(sent.slice(-1)[0].name).toBe(APP_PICKER);
+    expect(screenApp("edit (post)")).toBe("wordpress");
+    expect(screenApp("tools_page_rwpdc-cleaner")).toBeNull();
+  });
+
+  it("asks once with that list and sends the same list again after a tool ran", async () => {
+    const lists: string[][] = [];
+    let n = 0;
+    const ask = vi.fn(async (_steps: unknown, sent: AgentTool[]) => {
+      lists.push(sent.map((item) => item.name));
+      return n++ === 0 ? { tool_calls: [{ id: "c1", name: UPDATES.name, input: {} }] } : { answer: "2 updates." };
+    });
+    const run = vi.fn(async () => ({ result: [{ plugin: "a" }, { plugin: "b" }] }));
+    await runAgentLoop({ tools: ALL, question: "which plugins have updates?", screen: "plugins", ask, run, approve: vi.fn(), onProgress: () => undefined });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(lists[1]).toEqual(lists[0]);
   });
 });
