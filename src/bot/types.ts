@@ -49,6 +49,8 @@ export interface BotAgentConfig {
   usage?: string;
   /** AI Agent REST `POST bot/turn-on`: "Turn it on" for a tool switched off on the MCP page (AI Agent 1.1.0+). */
   turnOn?: string;
+  /** AI Agent REST `bot/mode` (GET, POST { mode }): Manual or Auto for this admin (AI Agent 1.1.0+). */
+  mode?: string;
 }
 
 /** A site tool from `GET bot/tools`: one WordPress ability. */
@@ -104,4 +106,6 @@ export interface AgentStep {
   result: unknown;
   error?: string;
   declined?: true;
+  /** AI Agent ran it without the Approve card (Auto): the step's line and where it can be undone. */
+  auto?: { text: string; url?: string };
 }

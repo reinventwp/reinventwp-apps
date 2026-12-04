@@ -19,6 +19,8 @@ export interface StepView {
   name: string;
   text: string;
   status: "done" | "failed" | "declined";
+  /** A change Auto made without asking: where it can be undone (AI Agent's Usage list). */
+  undoUrl?: string;
 }
 
 /** What Services answers: a normal answer, or tool calls (with an optional short message). */
@@ -183,6 +185,19 @@ export function appName(name: string, apps: HubApp[]): string {
  * What will happen if the admin approves: "Move 12 files to the Media Cleanup trash (you can restore
  * them)", "Restore 3 files from the Media Cleanup trash", or the tool's label and its input.
  */
+/**
+ * One card for the rest of a step past Auto's limit: why, how many changes, and a few of their names
+ * ("Auto makes at most 5 changes in one step.\nApprove these 7 changes: "A", "B", "C" and 4 more?").
+ */
+export function limitText(limit: string, texts: string[]): string {
+  const names = texts.map((text) => {
+    const at = text.indexOf(": ");
+    return at > 0 ? `"${text.slice(at + 2)}"` : text;
+  });
+  const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? fill(strings.ask_agent_limit_more, names.length - 3) : "");
+  return fill(strings.ask_agent_limit, limit, texts.length, shown);
+}
+
 export function approvalText(tool: AgentTool, call: AgentToolCall, app = ""): string {
   const count = listLength(call.input);
   const trash = app ? `the ${app} trash` : "the trash";
@@ -261,6 +276,8 @@ function singular(text: string): string {
 export function stepLine(step: AgentStep, tool?: AgentTool): StepView {
   const label = tool?.label || humanize(step.name);
   const base = { id: step.id, name: step.name };
+  // Auto ran it without a card: AI Agent's own line ("Changed the excerpt of: Hello world") and its Undo.
+  if (step.auto?.text && !step.error) return { ...base, text: step.auto.text, status: "done", ...(step.auto.url && { undoUrl: step.auto.url }) };
   if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, label), status: "declined" };
   if (step.error) {
     const error = step.error.length > 120 ? `${step.error.slice(0, 119)}…` : step.error;
@@ -276,9 +293,38 @@ export function stepLine(step: AgentStep, tool?: AgentTool): StepView {
   if (progress !== null) return { ...base, text: `${[past, rest].filter(Boolean).join(" ")} (${progress}%)`, status: "done" };
   const count = checks ? null : (countOf(step.result) ?? (tool && !tool.readonly ? listLength(step.input) : null));
   if (count === null) return { ...base, text: [past, rest].filter(Boolean).join(" "), status: "done" };
+  const counted = countedLine(past, rest, count, step.name);
+  if (counted) return { ...base, text: counted, status: "done" };
   // "Moved to trash" has no noun to count, so it gets one: "Moved 12 files to trash".
-  const counted = !rest || /^(to|from|into|in|out|back|on|off)\b/i.test(rest) ? [countText(count, step.name), rest] : [count, count === 1 ? singular(rest) : rest];
-  return { ...base, text: [past, ...counted].filter((part) => part !== "").join(" "), status: "done" };
+  const plain = !rest || /^(to|from|into|in|out|back|on|off)\b/i.test(rest) ? [countText(count, step.name), rest] : [count, count === 1 ? singular(rest) : rest];
+  return { ...base, text: [past, ...plain].filter((part) => part !== "").join(" "), status: "done" };
+}
+
+/** "Posts" → "posts" in WordPress' Title Case labels; "SEO" and "API" stay. */
+function lowerWords(text: string): string {
+  return text.replace(/\b[A-Z][a-z]+\b/g, (word) => word.toLowerCase());
+}
+
+/** The last word for a count of 1: "posts" → "post", "categories" → "category"; "media" stays. */
+function singularLast(text: string): string {
+  return text.replace(/(\w+)$/, (word) => (/ies$/.test(word) ? word.replace(/ies$/, "y") : /[^s]s$/.test(word) && !/^(news|status)$/i.test(word) ? word.slice(0, -1) : word));
+}
+
+/**
+ * Count lines the plain "<verb> <count> <rest>" gets wrong (WordPress' own tool labels): "List SEO fields of many
+ * posts" → "Read the SEO fields of 11 posts", "Search Posts" → "Found 11 posts", "Read a page as a visitor gets it"
+ * keeps no count. Null when the plain line reads fine.
+ */
+function countedLine(past: string, rest: string, count: number, name: string): string | null {
+  if (/^(a|an|the)\b/i.test(rest)) return `${past} ${rest}`;
+  const of = /^(.+?) of (?:a|an|the|many|several|multiple|all|some)\s+(.+)$/i.exec(rest);
+  if (of) {
+    const noun = lowerWords(of[2]);
+    return `Read the ${lowerWords(of[1])} of ${count} ${count === 1 ? singularLast(noun) : noun}`;
+  }
+  if (!name.startsWith("wordpress/") || !rest) return null;
+  const noun = lowerWords(rest);
+  return `${past === "Searched" ? "Found" : past} ${count} ${count === 1 ? singularLast(noun) : noun}`;
 }
 
 /** The history turn for an answer that acted on the site, so a follow-up knows what was done. */
@@ -348,28 +394,48 @@ export interface ToolOutcome {
   error?: string;
   /** AI Agent wants the admin's Approve first: the card's text in plain words ("" when it has none). */
   approval?: string;
+  /** With `approval`: Auto would have run it, but its limit for the step or the question is reached (the why). */
+  limit?: string;
+  /** Auto ran it without the card: the step's line and where to undo it. */
+  auto?: { text: string; url?: string };
+  /** Only a check (nothing ran): "read" or "auto"; a change that asks answers with `approval` instead. */
+  check?: string;
+}
+
+/** The question and step a call belongs to: AI Agent counts Auto's changes by them (5 a step, 20 a question). */
+export interface RunAt {
+  turn: string;
+  step: number;
+}
+
+/** A fresh id for one question's calls. */
+export function turnId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /** `POST bot/run` on AI Agent: the result, the error to tell the model, or that it needs the admin's Approve. */
-export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, approved: boolean): Promise<ToolOutcome> {
+export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, approved: boolean, at?: RunAt, check = false): Promise<ToolOutcome> {
   try {
     const response = await fetch(agent.run, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", "X-WP-Nonce": agent.nonce },
-      body: JSON.stringify({ ability: call.name, input: call.input, approved }),
+      body: JSON.stringify({ ability: call.name, input: call.input, approved, ...(at && { turn: at.turn, step: at.step }), ...(check && { check: true }) }),
     });
     const body = await response.json().catch(() => null);
     if (!approved && response.status === 409 && isObject(body) && body.code === "needs_approval") {
       const data = isObject(body.data) ? body.data : {};
       const message = typeof body.message === "string" && body.message ? body.message : strings.ask_agent_error;
-      return { result: null, error: message, approval: typeof data.text === "string" ? data.text.slice(0, 200) : "" };
+      const limit = typeof data.limit === "string" ? data.limit.slice(0, 200) : "";
+      return { result: null, error: message, approval: typeof data.text === "string" ? data.text.slice(0, 200) : "", ...(limit && { limit }) };
     }
     if (!response.ok || !isObject(body) || body.ok !== true) {
       const message = isObject(body) && typeof body.message === "string" && body.message ? body.message : strings.ask_agent_error;
       return { result: null, error: message };
     }
-    return { result: body.result ?? null };
+    if (check) return { result: null, check: typeof body.check === "string" ? body.check : "read" };
+    const auto = isObject(body.auto) && typeof body.auto.text === "string" && body.auto.text ? { text: body.auto.text.slice(0, 200), ...(typeof body.auto.url === "string" && { url: body.auto.url }) } : undefined;
+    return { result: body.result ?? null, ...(auto && { auto }) };
   } catch {
     return { result: null, error: strings.ask_agent_error };
   }
@@ -493,7 +559,8 @@ export interface AgentLoop {
   question?: string;
   /** Asks Services with the steps so far and the tools for this request; throws when it can't answer. */
   ask: (steps: AgentStep[], tools: AgentTool[]) => Promise<AssistantReply>;
-  run: (call: AgentToolCall, approved: boolean) => Promise<ToolOutcome>;
+  /** Runs a call; `at` is the question and step (Auto's limits), `check` only asks AI Agent what would happen. */
+  run: (call: AgentToolCall, approved: boolean, at?: RunAt, check?: boolean) => Promise<ToolOutcome>;
   /** Shows the Approve card and waits for the admin; `text` is AI Agent's own wording when it gave one. */
   approve: (call: AgentToolCall, tool: AgentTool, text?: string) => Promise<boolean>;
   /**
@@ -518,6 +585,11 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
   const approvedTools = new Set<string>();
   const approvedCalls = new Set<string>();
   const callKey = (call: AgentToolCall) => `${call.name}\n${JSON.stringify(call.input ?? {})}`;
+  // Calls approved together on one card when Auto's limit was reached (only ones AI Agent said Auto would run).
+  const groupApproved = new Set<string>();
+  const groupDeclined = new Set<string>();
+  const turn = turnId();
+  let round = -1;
   // With more tools than fit, the model first picks an app (once per question; that call isn't a step).
   let sent = firstTools(tools, pageTools, apps);
   let message = "";
@@ -530,7 +602,9 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
     // Picker calls never become steps (Services would refuse a step of a tool it wasn't sent).
     const fitting = callsThatFit(calls.filter((call) => call.name !== APP_PICKER), steps.length);
     if (!pick && !fitting.length) return { reply: null, steps, message, stopped: true };
-    for (const call of fitting) {
+    round += 1;
+    const at: RunAt = { turn, step: round };
+    for (const [index, call] of fitting.entries()) {
       let tool = tools.find((item) => item.name === call.name);
       if (!tool) {
         steps.push({ ...call, result: null, error: strings.ask_agent_unknown });
@@ -555,20 +629,41 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
         tool = now;
         sent = sent.map((item) => fresh?.find((other) => other.name === item.name) ?? item);
       }
+      if (groupDeclined.has(callKey(call))) {
+        steps.push({ ...call, result: null, declined: true });
+        continue;
+      }
       let approved = false;
       if (needsApproval(tool)) {
-        approved = tool.destructive ? approvedCalls.has(callKey(call)) : approvedTools.has(tool.name);
+        approved = groupApproved.has(callKey(call)) || (tool.destructive ? approvedCalls.has(callKey(call)) : approvedTools.has(tool.name));
         let text: string | undefined;
+        let group: AgentToolCall[] = [];
         if (!approved && tool.siteChecks) {
-          // AI Agent decides: a read runs now with no card; a change answers with the card's text.
+          // AI Agent decides: a read runs now with no card, a routine change in Auto runs too (with its own line);
+          // anything else answers with the card's text.
           onProgress({ steps: steps.slice(), message, running: call });
-          const first = await run(call, false);
+          const first = await run(call, false, at);
           if (first.approval === undefined) {
-            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }) });
+            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }), ...(first.auto && { auto: first.auto }) });
             onProgress({ steps: steps.slice(), message, running: null });
             continue;
           }
           text = first.approval || undefined;
+          if (first.limit) {
+            // Auto's limit: the rest of this step that Auto would have run goes on this one card, with the count and
+            // a few names. AI Agent checks each first, so a risky call never rides along; it keeps its own card.
+            const rest: { call: AgentToolCall; text: string }[] = [];
+            for (const later of fitting.slice(index + 1)) {
+              const laterTool = tools.find((item) => item.name === later.name);
+              if (!laterTool?.siteChecks || laterTool.off) continue;
+              const seen = await run(later, false, at, true);
+              if (seen.limit) rest.push({ call: later, text: seen.approval ?? "" });
+            }
+            if (rest.length) {
+              group = rest.map((item) => item.call);
+              text = limitText(first.limit, [text ?? approvalText(tool, call), ...rest.map((item) => item.text)]);
+            }
+          }
         }
         if (!approved) {
           onProgress({ steps: steps.slice(), message, running: null });
@@ -576,13 +671,16 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
         }
         if (!approved) {
           steps.push({ ...call, result: null, declined: true });
+          // Declining the card declines the calls it named.
+          group.forEach((later) => groupDeclined.add(callKey(later)));
           continue;
         }
+        group.forEach((later) => groupApproved.add(callKey(later)));
         if (tool.destructive) approvedCalls.add(callKey(call));
         else approvedTools.add(tool.name);
       }
       onProgress({ steps: steps.slice(), message, running: call });
-      const outcome = await run(call, approved);
+      const outcome = await run(call, approved, at);
       steps.push({ ...call, result: outcome.result ?? null, ...(outcome.error && { error: outcome.error }) });
       onProgress({ steps: steps.slice(), message, running: null });
     }

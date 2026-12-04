@@ -104,7 +104,7 @@ describe("MCP tools in the assistant (AI Agent 1.1.0)", () => {
     const outcome = await runAgentLoop({ tools: [REST], ask, run, approve, onProgress: () => undefined });
     expect(approve).not.toHaveBeenCalled();
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }), false);
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }), false, { turn: expect.any(String), step: 0 });
     expect(outcome.steps[0]).toMatchObject({ result: [{ id: 1 }] });
   });
 

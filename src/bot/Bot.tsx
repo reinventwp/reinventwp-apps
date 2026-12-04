@@ -11,6 +11,7 @@ import StartChat from "./StartChat";
 import AssistantPanel, { PANEL_WIDTH } from "./AssistantPanel";
 import SettingsDialog from "./SettingsDialog";
 import useDisplay from "./useDisplay";
+import useAgentMode from "./useAgentMode";
 import type { BotAgentConfig, BotConfig } from "./types";
 import useApps from "./useApps";
 import useAssistant from "./useAssistant";
@@ -77,6 +78,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // The settings dialog lives here, not in the panel, so a host page can open it too (embed.ts openSettings).
   const [settingsOpen, setSettingsOpen] = useState(false);
   const display = useDisplay();
+  const agentMode = useAgentMode(config.surface === "wp-admin" ? (agent ?? hostAgent) : undefined, settingsOpen);
   useEffect(() => embedStore.onOpenSettings(() => setSettingsOpen(true)), []);
   const settings = (
     <SettingsDialog
@@ -85,6 +87,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       surface={config.surface}
       apps={apps}
       display={display}
+      mode={agentMode}
       panelMode={panelMode}
       onPanelModeChange={setPanelMode}
       placement={placement}

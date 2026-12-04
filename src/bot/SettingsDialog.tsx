@@ -9,6 +9,9 @@ import { PANEL_MODES, PLACEMENTS, type PanelMode, type Placement } from "./place
 import { DisplayPreview, OptionCard, PanelModePreview, PlacementPreview } from "./SettingsPreview";
 import type { BotConfig } from "./types";
 import type { BotDisplay, DisplaySetting } from "./useDisplay";
+import type { AgentMode, AgentModeSetting } from "./useAgentMode";
+
+const MODES: AgentMode[] = ["manual", "auto"];
 
 const DISPLAYS: BotDisplay[] = ["everywhere", "reinventwp"];
 
@@ -18,6 +21,8 @@ interface SettingsDialogProps {
   surface: BotConfig["surface"];
   apps: HubApp[];
   display: DisplaySetting;
+  /** Manual or Auto (AI Agent 1.1.0+ in wp-admin); hidden while AI Agent hasn't answered. */
+  mode?: AgentModeSetting;
   panelMode: PanelMode;
   onPanelModeChange: (mode: PanelMode) => void;
   placement: Placement;
@@ -29,7 +34,7 @@ interface SettingsDialogProps {
  * opens and where the closed assistant sits (both kept in this browser). Opened by the gear in the
  * panel's header, or by a host page (AI Agent's admin, through embed.ts openSettings()).
  */
-export default function SettingsDialog({ open, onClose, surface, apps, display, panelMode, onPanelModeChange, placement, onPlacementChange }: SettingsDialogProps) {
+export default function SettingsDialog({ open, onClose, surface, apps, display, mode, panelMode, onPanelModeChange, placement, onPlacementChange }: SettingsDialogProps) {
   const link = agentLink(apps);
 
   return (
@@ -66,6 +71,37 @@ export default function SettingsDialog({ open, onClose, surface, apps, display, 
                     {link.label}
                   </Link>
                   .
+                </Typography>
+              )}
+            </>
+          )}
+
+          {mode?.state && (
+            <>
+              <Typography variant="subtitle2" component="p" sx={{ mb: 1 }}>
+                {strings.ask_mode}
+              </Typography>
+              <Box role="radiogroup" aria-label={strings.ask_mode} sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
+                {MODES.map((option) => (
+                  <OptionCard
+                    key={option}
+                    selected={mode.state?.mode === option}
+                    disabled={mode.saving}
+                    onSelect={() => mode.change(option)}
+                    preview={null}
+                    label={strings.ask_mode_options[option].label}
+                    help={strings.ask_mode_options[option].help}
+                  />
+                ))}
+              </Box>
+              {mode.state.mode === "auto" && !mode.state.ready && mode.state.note ? (
+                // Auto is chosen but can't work now (no Undo): say why, every change asks until then.
+                <Typography variant="caption" component="p" sx={{ mt: 1.25, mb: 2.5, px: 1.25, py: 1, borderRadius: "10px", bgcolor: "rgba(237, 108, 2, 0.08)", color: "warning.dark", lineHeight: 1.5 }}>
+                  {mode.state.note}
+                </Typography>
+              ) : (
+                <Typography variant="caption" color={mode.error ? "error" : "text.secondary"} component="p" sx={{ mt: 1, mb: 2.5 }}>
+                  {mode.error ? strings.ask_mode_error : strings.ask_mode_saved}
                 </Typography>
               )}
             </>

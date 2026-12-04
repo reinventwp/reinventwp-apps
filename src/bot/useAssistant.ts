@@ -352,10 +352,10 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
             apps,
             question,
             ask,
-            run: async (call, approved) => {
+            run: async (call, approved, at, check) => {
               const own = pageTool(call.name);
               if (own) return runPageTool(own, call);
-              return agent ? runAgentTool(agent, call, approved) : { result: null, error: strings.ask_agent_unknown };
+              return agent ? runAgentTool(agent, call, approved, at, check) : { result: null, error: strings.ask_agent_unknown };
             },
             approve: (call, tool, siteText) =>
               new Promise<boolean>((resolve) => {

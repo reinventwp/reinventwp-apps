@@ -1,7 +1,7 @@
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Box, Button, Link, Stack, Typography } from "@mui/material";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import type { StepView } from "./agent";
@@ -21,6 +21,14 @@ export function StepLines({ steps }: { steps: StepView[] }) {
           <Box sx={{ display: "flex", pt: "2px", flexShrink: 0 }}>{ICONS[step.status]}</Box>
           <Typography variant="body2" sx={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>
             {step.text}
+            {step.undoUrl && (
+              <>
+                {" · "}
+                <Link href={step.undoUrl} target="_blank" rel="noopener" underline="hover" title={strings.ask_agent_undo_title} sx={{ fontSize: "inherit" }}>
+                  {strings.ask_agent_undo}
+                </Link>
+              </>
+            )}
           </Typography>
         </Stack>
       ))}
