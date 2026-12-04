@@ -152,6 +152,13 @@ describe("question body", () => {
     expect(questionBody({ ...base, surface: "website", page: "/" })).not.toHaveProperty("session");
   });
 
+  it("sends the open page's context from wp-admin only", () => {
+    const context = { url: "http://localhost:8000/wp-admin/post.php?post=760&action=edit", screen: "post", title: "Edit Post", text: "", controls: [] };
+    expect(questionBody({ ...base, context })).toMatchObject({ context });
+    expect(questionBody({ ...base, surface: "website", page: "/", context })).not.toHaveProperty("context");
+    expect(questionBody({ ...base, context: null })).not.toHaveProperty("context");
+  });
+
   it("never sends tools or the site from the website", () => {
     const body = questionBody({ ...base, surface: "website", page: "/", agent: { tools: TOOLS, steps: [] } });
     expect(body).not.toHaveProperty("agent");

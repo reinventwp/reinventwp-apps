@@ -1,5 +1,6 @@
 import strings from "../strings";
 import type { QuestionSession } from "./visitor";
+import type { PageContext } from "./pageContext";
 import type { HubApp } from "../types";
 import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig } from "./types";
 
@@ -290,10 +291,12 @@ export interface QuestionInput {
   agent?: { tools: AgentTool[]; steps: AgentStep[] } | null;
   /** reinventwp.com only: the visitor's session and conversation (visitor.ts), so Services keeps their chats together. */
   session?: QuestionSession | null;
+  /** wp-admin only: what the admin sees on the open page (pageContext.ts); Services reads it as untrusted data. */
+  context?: PageContext | null;
 }
 
 /** The body POSTed to Services' assistant. */
-export function questionBody({ question, history, images = [], file, surface, page, apps, agent, session }: QuestionInput) {
+export function questionBody({ question, history, images = [], file, surface, page, apps, agent, session, context }: QuestionInput) {
   const wpAdmin = surface === "wp-admin";
   return {
     question,
@@ -304,6 +307,7 @@ export function questionBody({ question, history, images = [], file, surface, pa
     page,
     ...(wpAdmin && { site: { apps: apps.map(({ slug, state, version }) => ({ slug, state, version })) } }),
     ...(wpAdmin && agent?.tools.length && { agent: { tools: toolsForService(agent.tools), steps: agent.steps } }),
+    ...(wpAdmin && context && { context }),
     ...(!wpAdmin && session && { session }),
   };
 }

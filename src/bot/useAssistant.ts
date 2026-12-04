@@ -24,6 +24,7 @@ import { fileSummary, type PreparedFile } from "./textFile";
 import { newChat, questionSession } from "./visitor";
 import { fetchUsage, readUsage, type AssistantUsage } from "./usage";
 import { embedStore } from "./embed";
+import { safePageContext } from "./pageContext";
 import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig, PageTool } from "./types";
 
 /** A settings screen of a suggested app; its card links straight to it. */
@@ -303,6 +304,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       const merged = [...pageTools, ...(siteTools ?? []).filter((tool) => !pageTools.some((item) => item.name === tool.name))];
       const tools = merged.length ? merged : null;
       const pageTool = (name: string) => pageTools.find((tool) => tool.name === name);
+      // What the admin sees on the open page, read once per question; the assistant only looks, it never clicks or types.
+      const context = surface === "wp-admin" ? safePageContext() : null;
       /** One request to Services (through AI Agent's bot/ask when it's there); with site tools, the steps so far go along. */
       const ask = async (steps: AgentStep[], sent: AgentTool[] | null = tools): Promise<AssistantReply> => {
         const [askUrl, init] = askRequest(
@@ -318,6 +321,7 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
               // reinventwp.com navigates without reloading, so read the page the question is asked on.
               page: surface === "website" ? window.location.pathname : page,
               session: surface === "website" ? questionSession() : null,
+              context,
               apps,
               // Older results are compacted so a long run (big settings lists, repeated scans) stays small.
               // Only the tools that fit (agent.ts firstTools / pickedTools); every step's tool is among them.
