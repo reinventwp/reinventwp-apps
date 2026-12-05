@@ -1,9 +1,11 @@
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { Box, Button, Chip, Link, Stack, Typography } from "@mui/material";
-import { useContext, useState, type MouseEvent } from "react";
+import { useContext, useState, type ComponentType, type MouseEvent } from "react";
 import hubApps from "./apps";
 import { switchApp, UpdateAppContext } from "./appSwitch";
+import FluidFill from "./bot/FluidFill";
+import { SoulBackdrop } from "./bot/SoulIntro";
 import appStories from "./story";
 import { NEUTRAL_BORDER } from "./theme";
 import strings from "./strings";
@@ -12,6 +14,19 @@ import type { HubApp } from "./types";
 interface AppCardProps {
   app: HubApp;
 }
+
+/**
+ * The two flagship cards stand out from the rest (operator, 12-05): Text to Speech sits on the fluid gradient (a soft
+ * wash, so the text stays readable) and AI Agent on its welcome scene (lights, sparks, DNA).
+ */
+const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
+  "natural-text-to-speech": () => (
+    <FluidFill fluid={{ surfaceOpacity: 0.62, movementSpeed: 0.8 }} sx={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none" }}>
+      {null}
+    </FluidFill>
+  ),
+  "ai-agent": () => <SoulBackdrop />,
+};
 
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
 export default function AppCard({ app }: AppCardProps) {
@@ -35,6 +50,7 @@ export default function AppCard({ app }: AppCardProps) {
   const activating = app.state === "inactive" && action?.href === app.activate_url;
 
   const Story = appStories[app.slug];
+  const Background = CARD_BACKGROUND[app.slug];
 
   return (
     <Box
@@ -50,15 +66,22 @@ export default function AppCard({ app }: AppCardProps) {
         transition: "border-color 0.2s ease",
         "&:hover": { borderColor: "primary.main" },
         "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+        // A flagship card's background sits behind everything else in the card.
+        ...(Background && { position: "relative", overflow: "hidden", isolation: "isolate", "& > [data-card-content]": { position: "relative", zIndex: 1 } }),
       }}
     >
+      {Background && (
+        <Box aria-hidden sx={{ position: "absolute", inset: 0, zIndex: 0, borderRadius: "inherit", pointerEvents: "none" }}>
+          <Background />
+        </Box>
+      )}
       {Story && (
-        <Box sx={{ mx: -1, mb: 1 }}>
+        <Box data-card-content sx={{ mx: -1, mb: 1 }}>
           <Story />
         </Box>
       )}
 
-      <Box>
+      <Box data-card-content>
         <Typography variant="h6" component="h3" sx={{ lineHeight: 1.3 }}>
           {app.learn_url ? (
             <Link
@@ -78,12 +101,12 @@ export default function AppCard({ app }: AppCardProps) {
         {app.category && <Chip label={app.category} size="small" variant="outlined" sx={{ mt: 0.75 }} />}
       </Box>
 
-      <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+      <Typography data-card-content variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
         {app.description}
       </Typography>
 
       {(action || app.coming_soon || app.deactivate_url) && (
-        <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+        <Stack data-card-content direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
           {app.coming_soon && (
             <Button variant="outlined" disabled>
               {strings.coming_soon}

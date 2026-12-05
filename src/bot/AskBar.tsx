@@ -3,6 +3,7 @@ import CloseFullscreenRoundedIcon from "@mui/icons-material/CloseFullscreenRound
 import { keyframes } from "@emotion/react";
 import { Box, ButtonBase, IconButton, Tooltip, Typography } from "@mui/material";
 import { NEUTRAL_BORDER } from "../theme";
+import FluidFill from "./FluidFill";
 import { useDragOffset } from "./dragOffset";
 import useTypewriter from "./useTypewriter";
 
@@ -80,9 +81,12 @@ export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimiz
               />
             )}
           </Typography>
-          <Box sx={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 2, bgcolor: "primary.main", color: "#FFFFFF", flexShrink: 0 }}>
-            <ArrowUpwardRoundedIcon fontSize="small" />
-          </Box>
+          <FluidFill
+            sx={{ width: 34, height: 34, borderRadius: 2, color: "#FFFFFF", flexShrink: 0, boxShadow: "0 4px 12px rgba(128, 69, 236, 0.28)" }}
+            contentSx={{ display: "grid", placeItems: "center", width: "100%", height: "100%" }}
+          >
+            <ArrowUpwardRoundedIcon fontSize="small" sx={{ filter: "drop-shadow(0 1px 2px rgba(7, 21, 34, 0.35))" }} />
+          </FluidFill>
         </ButtonBase>
         <Tooltip title={minimizeLabel} placement="top">
           <IconButton

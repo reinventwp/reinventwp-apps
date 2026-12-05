@@ -61,20 +61,22 @@ interface HelixProps {
   blur?: number;
   /** How many px it shifts with the pointer; nearer things move more. */
   depth: number;
+  /** How far it reaches past its box on each side: the chat's padding by default, 0 in a card. */
+  bleed?: number;
 }
 
 /**
  * A glowing DNA double helix (like the AI Agent banner on WordPress.org). Each rung flips over and
  * back with a small delay after the one before it, so the two strands seem to twist in 3D.
  */
-function Helix({ top, height, rungs, dot, rotate, turn, opacity = 1, blur = 0, depth }: HelixProps) {
+function Helix({ top, height, rungs, dot, rotate, turn, opacity = 1, blur = 0, depth, bleed = BLEED }: HelixProps) {
   return (
     <Box
       aria-hidden
       sx={{
         position: "absolute",
-        left: -BLEED,
-        right: -BLEED,
+        left: -bleed,
+        right: -bleed,
         top,
         height,
         px: 1,
@@ -221,7 +223,7 @@ function usePointerDrift() {
 
   useEffect(() => {
     const root = ref.current;
-    const area = root?.closest("aside") ?? root;
+    const area = root?.closest("aside, article") ?? root;
     if (!root || !area) return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return undefined;
 
@@ -261,6 +263,23 @@ function usePointerDrift() {
   }, []);
 
   return ref;
+}
+
+/**
+ * The welcome's scene alone, as a card's background (the AI Agent card on the Apps hub, operator 12-05): the drifting
+ * lights and sparks over the whole card and the two DNA helices at the top. Fills its nearest positioned parent,
+ * which clips it; it follows the pointer over the surrounding `article`.
+ */
+export function SoulBackdrop() {
+  const ref = usePointerDrift();
+  return (
+    <Box ref={ref} aria-hidden data-soul-backdrop sx={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", borderRadius: "inherit" }}>
+      <Aurora />
+      <Sparks />
+      <Helix top={34} height={96} rungs={20} dot={9} rotate={7} turn={10} opacity={0.28} blur={2} depth={-5} bleed={0} />
+      <Helix top={6} height={84} rungs={26} dot={7} rotate={-6} turn={6.5} depth={9} bleed={0} />
+    </Box>
+  );
 }
 
 interface SoulIntroProps {
