@@ -33,7 +33,7 @@ export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimiz
 
   return (
     <Box
-      sx={{ position: "fixed", bottom: 20, left: anchor.left, width: anchor.width, px: 2, boxSizing: "border-box", display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 9988 }}
+      sx={{ position: "fixed", bottom: 20, left: anchor.left, width: anchor.width, px: 2, boxSizing: "border-box", display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 2147483000 }}
     >
       <Box
         {...handlers}

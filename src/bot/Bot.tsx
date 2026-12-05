@@ -22,7 +22,6 @@ import { TIMINGS_KEY } from "./timings";
 import usePlacement, { useBesideWidth, usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
 import { useAnchor, useShift } from "./useShift";
-import { useCoveredBar } from "./covers";
 
 /**
  * The Reinvent WP assistant on any page: the "Describe a problem…" field at the bottom centre,
@@ -72,12 +71,11 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const available = pageAllows && (waits ? serviceOn !== false : serviceOn === true);
   const open = pageAllows && asking && (waits || serviceOn === true);
   const anchor = useAnchor(config.shift);
-  // The bar steps aside (to the corner button) while it would hide one of the page's buttons or fields.
+  // The closed assistant always shows as the admin chose it (bar or round button) and stays on top of the page, even
+  // over a page control: it can be dragged aside (operator, 12-05: "keep the chat icon of our bot in top of
+  // everything"; the bar had turned into a button because it sat over the Dashboard's Activity links).
   const barWanted = !hosted && available && !asking && placement === "bar";
-  const { barRef, covered } = useCoveredBar(barWanted);
-  // The round chat button always stays on top, even over a page control (operator, 12-05: the editor's sidebar hid it).
-  // It can be dragged aside; only the bar steps aside (above).
-  const launcherWanted = available && !asking && (placement !== "bar" || covered);
+  const launcherWanted = available && !asking && placement !== "bar";
   useShift(config.shift, !hosted && open && panelMode === "beside", besideWidth.width + 20, resizingBeside);
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
@@ -176,9 +174,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   return (
     <ThemeProvider theme={theme}>
       {settings}
-      {barWanted && !covered && (
+      {barWanted && (
         <AskBar
-          barRef={barRef}
           placeholder={strings.ask}
           phrases={ASK_TYPING}
           anchor={anchor}
@@ -189,11 +186,11 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       )}
       {launcherWanted && (
         <ChatLauncher
-          side={placement === "bar" ? "right" : placement}
+          side={placement as "left" | "right"}
           label={strings.ask_launcher}
           restoreLabel={strings.ask_restore}
           onOpen={() => setAsking(true)}
-          onRestore={placement === "bar" ? undefined : () => setPlacement("bar")}
+          onRestore={() => setPlacement("bar")}
         />
       )}
       {open && (
