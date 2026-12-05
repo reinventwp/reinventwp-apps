@@ -374,7 +374,15 @@ export interface SaveOutcome {
   /** The journal id of the change, for the in-chat Undo. */
   changeId?: number;
   error?: string;
+  /** With `error`: the tool is switched off on the MCP page (REST `tool_off`); its name, for the link there. */
+  toolOff?: string;
 }
+
+/** A tool's error as a SaveOutcome: switched off on the MCP page names the tool, so the card can link there. */
+const failed = (outcome: { error?: string; toolOff?: true }, tool: string, fallback = ""): SaveOutcome => ({
+  error: outcome.error || fallback,
+  ...(outcome.toolOff && { toolOff: tool }),
+});
 
 /** The undo address and journal id a tool's outcome gave. */
 const undoOf = (outcome: { result: unknown; undo?: string }) => {
@@ -398,7 +406,7 @@ export async function saveToLibrary(agent: BotAgentConfig, image: ChatImage, pos
   if (already) return { saved: already };
   const outcome = await runAgentTool(agent, { id: `save-${image.key}`, name: IMAGE_TOOLS.save, input: saveInput(image, postId) }, true);
   const saved = readSaved(outcome.result);
-  if (!saved) return { error: outcome.error || "The image wasn't saved." };
+  if (!saved) return failed(outcome, IMAGE_TOOLS.save, "The image wasn't saved.");
   dragRegistry.update(image.key, saved);
   return { saved, ...undoOf(outcome) };
 }
@@ -406,7 +414,7 @@ export async function saveToLibrary(agent: BotAgentConfig, image: ChatImage, pos
 /** Sets a post's featured image through AI Agent's tool, for a post that isn't open in the block editor. */
 export async function setFeaturedOnSite(agent: BotAgentConfig, postId: number, saved: SavedImage): Promise<SaveOutcome> {
   const outcome = await runAgentTool(agent, { id: `featured-${saved.id}`, name: IMAGE_TOOLS.featured, input: { id: postId, image_id: saved.id } }, true);
-  return outcome.error ? { error: outcome.error } : { saved, ...undoOf(outcome) };
+  return outcome.error ? failed(outcome, IMAGE_TOOLS.featured) : { saved, ...undoOf(outcome) };
 }
 
 /**
@@ -497,5 +505,5 @@ export function replaceInput(postId: number, oldId: number, saved: SavedImage): 
 /** Replaces an image in a post on the site (not open in the block editor), journaled with Undo. */
 export async function replaceOnSite(agent: BotAgentConfig, postId: number, oldId: number, saved: SavedImage): Promise<SaveOutcome> {
   const outcome = await runAgentTool(agent, { id: `replace-${oldId}-${saved.id}`, name: IMAGE_TOOLS.replace, input: replaceInput(postId, oldId, saved) }, true);
-  return outcome.error ? { error: outcome.error } : { saved, ...undoOf(outcome) };
+  return outcome.error ? failed(outcome, IMAGE_TOOLS.replace) : { saved, ...undoOf(outcome) };
 }

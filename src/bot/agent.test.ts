@@ -101,6 +101,13 @@ describe("input summary and approval text", () => {
 });
 
 describe("step lines", () => {
+  it("a tool switched off on the MCP page says so plainly and marks the line for its link", () => {
+    const line = stepLine(step("scan", null, { error: "This tool is switched off on the MCP page. The admin can turn it on first.", toolOff: true }), byName("scan"));
+    expect(line).toMatchObject({ status: "failed", toolOff: true });
+    expect(line.text).toContain("This tool is switched off.");
+    expect(line.text).not.toContain("The admin can turn it on first");
+  });
+
   it("puts the label in the past tense with the result's count", () => {
     expect(stepLine(step("get-status", { state: "done", progress: 100, total: 300 }), byName("get-status")).text).toBe("Checked Media Cleanup status");
     expect(stepLine(step("scan", { state: "running", percent: 45.4, finished: false, unused: 3 }), byName("scan")).text).toBe("Scanned media (45%)");

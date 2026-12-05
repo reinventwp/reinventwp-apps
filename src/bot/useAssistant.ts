@@ -776,6 +776,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       if (!agent) return strings.ask_agent_unknown;
       const call = { id: `undo-${changeId}-${Date.now().toString(36)}`, name: UNDO_TOOL, input: { change_id: changeId } };
       const outcome = await guardOpenPost(window as unknown as OpenPostWin, call, () => runAgentTool(agent, call, true), savedPostFetcher(agent));
+      // Switched off on the MCP page: the line links there (StepLines, ImageCard).
+      if ("toolOff" in outcome && outcome.toolOff) return strings.ask_tool_off;
       if (outcome.error) return outcome.error === strings.ask_open_post_unsaved ? strings.ask_undo_open_post_unsaved : outcome.error;
       setMessages((current) =>
         current.map((message) =>

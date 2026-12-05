@@ -144,6 +144,8 @@ describe("saving and the save tool's answer", () => {
     const outcome = await saveToLibrary({ tools: "", run: "/run", nonce: "n" }, image({ key: "k2" }));
     expect(outcome.saved).toBeUndefined();
     expect(outcome.error).toContain("switched off");
+    // Named, so the card links to the MCP page's Active tools.
+    expect(outcome.toolOff).toBe(IMAGE_TOOLS.save);
   });
 });
 

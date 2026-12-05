@@ -8,7 +8,7 @@ import theme from "../theme";
 import AskBar from "./AskBar";
 import ChatLauncher from "./ChatLauncher";
 import StartChat from "./StartChat";
-import AssistantPanel, { PANEL_WIDTH } from "./AssistantPanel";
+import AssistantPanel from "./AssistantPanel";
 import SettingsDialog from "./SettingsDialog";
 import StaleSaveDialog from "./StaleSaveDialog";
 import useDisplay from "./useDisplay";
@@ -19,7 +19,7 @@ import useAssistant from "./useAssistant";
 import useAvailability from "./useAvailability";
 import useStoredFlag, { OPEN_KEY } from "./storedFlag";
 import { TIMINGS_KEY } from "./timings";
-import usePlacement, { usePanelMode } from "./placement";
+import usePlacement, { useBesideWidth, usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
 import { useAnchor, useShift } from "./useShift";
 import { useCoveredBar } from "./covers";
@@ -37,6 +37,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const [asking, setAsking] = useStoredFlag(OPEN_KEY);
   const [placement, setPlacement] = usePlacement();
   const [panelMode, setPanelMode] = usePanelMode();
+  // The panel's width beside the page: the admin drags its left edge (operator, 12-05); the page narrows with it.
+  const besideWidth = useBesideWidth();
+  const [resizingBeside, setResizingBeside] = useState(false);
   // Debug: a timing line under each answer (SettingsDialog's "Show timings"), kept in this browser.
   const [showTimings, setShowTimings] = useStoredFlag(TIMINGS_KEY);
   // A host page (AI Agent's admin) can draw the chat inside its own layout; see embed.ts.
@@ -75,7 +78,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // The round chat button steps aside too: it hides while it would cover a page control (2.7.2).
   const launcherWanted = available && !asking && (placement !== "bar" || covered);
   const { barRef: launcherRef, covered: launcherCovered } = useCoveredBar(!hosted && launcherWanted);
-  useShift(config.shift, !hosted && open && panelMode === "beside", PANEL_WIDTH + 20);
+  useShift(config.shift, !hosted && open && panelMode === "beside", besideWidth.width + 20, resizingBeside);
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
   useEffect(() => embedStore.onOpenChat((id) => void assistant.openChat(id)), [assistant.openChat]);
@@ -223,6 +226,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           onOpenSettings={() => openSettings()}
           mode={agentMode}
           offline={serviceOn === false}
+          besideWidth={besideWidth}
+          onBesideResizing={setResizingBeside}
         />
       )}
     </ThemeProvider>

@@ -3,20 +3,19 @@ import type { BotAgentConfig } from "./types";
 
 /**
  * Manual: every change waits for Approve. Auto: routine changes run without asking (AI Agent decides which).
- * Bypass (AI Agent 1.1.0, only while the MCP page's Full access is on): every change runs without asking, except
- * what Undo can't undo, making anyone an Administrator, and past 50 changes for one question.
+ * Bypass (AI Agent 1.1.0): every change runs without asking, except what Undo can't undo, making anyone an
+ * Administrator, and past 50 changes for one question. It's a mode, not a scope (operator, 12-05): the MCP page's
+ * Full access and tool switches decide which tools the assistant has, in every mode, so Bypass is always offered.
  */
 export type AgentMode = "manual" | "auto" | "bypass";
 
 const MODES: AgentMode[] = ["manual", "auto", "bypass"];
 
-/** AI Agent's answer from `bot/mode`: the admin's choice, whether it can work now, why not, and whether Bypass is offered. */
+/** AI Agent's answer from `bot/mode`: the admin's choice, whether it can work now, and why not. */
 export interface AgentModeState {
   mode: AgentMode;
   ready: boolean;
   note: string;
-  /** Full access is on, so the Bypass card shows (older AI Agent: false). */
-  bypass: boolean;
 }
 
 export interface AgentModeSetting {
@@ -37,17 +36,15 @@ export function readModeState(body: unknown): AgentModeState | null {
     mode: value.mode as AgentMode,
     ready: value.ready === true,
     note: typeof value.note === "string" ? value.note.slice(0, 300) : "",
-    bypass: value.bypass === true,
   };
 }
 
-/** The cards the settings show: Bypass only while Full access is on (or while it is still the stored choice). */
-/** The menu's order (operator, 12-05): Auto, Manual, Bypass Permissions. */
+/** The menu's order (operator, 12-05): Auto, Manual, Bypass Permissions. All three always show. */
 const MENU_ORDER: AgentMode[] = ["auto", "manual", "bypass"];
 
 export function modeOptions(state: AgentModeState | null): AgentMode[] {
   if (!state) return [];
-  return MENU_ORDER.filter((mode) => mode !== "bypass" || state.bypass || state.mode === "bypass");
+  return [...MENU_ORDER];
 }
 
 /** What `bot/mode` gets for a choice; null for Bypass without the confirm (nothing is sent). */

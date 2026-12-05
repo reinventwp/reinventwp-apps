@@ -2,20 +2,25 @@ import { describe, expect, it } from "vitest";
 import strings from "../strings";
 import { modeOptions, modeRequest, readModeState } from "./useAgentMode";
 
-// Bypass (AI Agent 1.1.0): only with Full access on the MCP page, picked only through its own confirm.
+// Bypass (AI Agent 1.1.0): a mode, not a scope (operator, 12-05). Always offered, whatever the MCP page's Full access
+// is; picked only through its own confirm.
 describe("Bypass mode in the assistant", () => {
-  it("reads Bypass and whether AI Agent offers it", () => {
-    expect(readModeState({ mode: "bypass", ready: true, note: "", bypass: true })).toEqual({ mode: "bypass", ready: true, note: "", bypass: true });
-    expect(readModeState({ mode: "manual", ready: true, note: "" })?.bypass).toBe(false);
-    expect(readModeState({ mode: "manual", ready: true, note: "", bypass: "yes" })?.bypass).toBe(false);
+  it("reads Bypass", () => {
+    expect(readModeState({ mode: "bypass", ready: true, note: "", bypass: true })).toEqual({ mode: "bypass", ready: true, note: "" });
+    expect(readModeState({ mode: "bypass", ready: true, note: "" })).toEqual({ mode: "bypass", ready: true, note: "" });
   });
 
-  it("shows the Bypass card only while Full access is on", () => {
-    expect(modeOptions(readModeState({ mode: "manual", ready: true, note: "", bypass: false }))).toEqual(["auto", "manual"]);
-    expect(modeOptions(readModeState({ mode: "auto", ready: true, note: "", bypass: true }))).toEqual(["auto", "manual", "bypass"]);
-    // Still the stored choice (AI Agent turns it back to Manual when Full access goes off): the card stays, so it reads true.
-    expect(modeOptions(readModeState({ mode: "bypass", ready: false, note: "Bypass needs Full access.", bypass: false }))).toEqual(["auto", "manual", "bypass"]);
+  it("always shows the Bypass card, whatever Full access is (operator, 12-05)", () => {
+    // An older AI Agent sent bypass: false while Full access was off; the card shows anyway.
+    expect(modeOptions(readModeState({ mode: "manual", ready: true, note: "", bypass: false }))).toEqual(["auto", "manual", "bypass"]);
+    expect(modeOptions(readModeState({ mode: "auto", ready: true, note: "" }))).toEqual(["auto", "manual", "bypass"]);
+    expect(modeOptions(readModeState({ mode: "bypass", ready: true, note: "", bypass: true }))).toEqual(["auto", "manual", "bypass"]);
     expect(modeOptions(null)).toEqual([]);
+  });
+
+  it("no longer tells the admin Bypass needs Full access", () => {
+    expect(strings.ask_mode_options.bypass.help).not.toMatch(/Full access/);
+    expect(JSON.stringify(strings)).not.toMatch(/Needs Full access/);
   });
 
   it("sends Bypass only with the confirm", () => {

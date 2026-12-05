@@ -123,4 +123,6 @@ export interface AgentStep {
   waiting?: true;
   /** Fields of the open page that still show the value this change replaced (run 3, cases 68-69): their labels. */
   stale?: string[];
+  /** Refused: the tool is switched off on the MCP page (REST `tool_off`). */
+  toolOff?: true;
 }

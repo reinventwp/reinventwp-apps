@@ -9,7 +9,7 @@ import { modeOptions, type AgentMode, type AgentModeSetting } from "./useAgentMo
 /** The not-ready note's plain background (operator, 12-05: "no need the warning color" anywhere in the control). */
 const NOTE_BG = "rgba(7, 21, 34, 0.05)";
 
-/** Auto or Bypass is chosen but can't work now (no Undo, no Full access): every change asks until then. */
+/** Auto or Bypass is chosen but can't work now (no Undo): every change asks until then. */
 export function modeWaiting(mode: AgentModeSetting["state"]): boolean {
   return Boolean(mode && mode.mode !== "manual" && !mode.ready);
 }
@@ -17,7 +17,7 @@ export function modeWaiting(mode: AgentModeSetting["state"]): boolean {
 /**
  * "Changes to your site" in the panel's footer, just before the usage ring (operator, 12-05): the current mode as a
  * small button that opens a compact menu with Auto, Manual and Bypass Permissions, all in the same plain colours
- * (operator, 12-05). Bypass shows only while Full access is on and
+ * (operator, 12-05). Bypass always shows (a mode, not a scope) and
  * is picked only through its confirm dialog (AI Agent refuses it without). Nothing shows until AI Agent answered.
  */
 export default function ModeControl({ mode }: { mode: AgentModeSetting }) {

@@ -16,9 +16,9 @@ describe("ModeControl: the mode in the panel footer", () => {
     expect(renderToStaticMarkup(<ModeControl mode={setting(null)} />)).toBe("");
   });
 
-  it("not ready (Auto without Undo, Bypass without Full access) is flagged; Manual never is", () => {
+  it("not ready (Auto or Bypass without Undo) is flagged; Manual never is", () => {
     expect(modeWaiting(readModeState({ mode: "auto", ready: false, note: "Auto needs Undo." }))).toBe(true);
-    expect(modeWaiting(readModeState({ mode: "bypass", ready: false, note: "Needs Full access.", bypass: false }))).toBe(true);
+    expect(modeWaiting(readModeState({ mode: "bypass", ready: false, note: "Bypass Permissions needs Undo." }))).toBe(true);
     expect(modeWaiting(readModeState({ mode: "auto", ready: true, note: "" }))).toBe(false);
     expect(modeWaiting(readModeState({ mode: "manual", ready: false, note: "" }))).toBe(false);
     expect(modeWaiting(null)).toBe(false);
@@ -37,7 +37,7 @@ describe("ModeControl: the mode in the panel footer", () => {
   it("operator, 12-05: Auto, Manual, Bypass Permissions, all in plain colours", () => {
     expect(strings.ask_mode_options.bypass.label).toBe("Bypass Permissions");
     expect(strings.ask_mode_bypass_confirm_title).toBe("Turn on Bypass Permissions?");
-    const markup = renderToStaticMarkup(<ModeControl mode={setting({ mode: "bypass", ready: false, note: "Needs Full access.", bypass: true })} />);
+    const markup = renderToStaticMarkup(<ModeControl mode={setting({ mode: "bypass", ready: false, note: "Bypass Permissions needs Undo." })} />);
     expect(markup.replace(/<[^>]+>/g, " ")).toContain("Bypass Permissions");
     const source = readFileSync(new URL("./ModeControl.tsx", import.meta.url), "utf8");
     expect(source).not.toMatch(/"warning\.|color="warning"|237, 108, 2/);

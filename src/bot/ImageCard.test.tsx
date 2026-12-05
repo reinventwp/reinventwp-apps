@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import strings from "../strings";
 import type { HubApp } from "../types";
 import type { ChatImage } from "./chatImages";
+import { FailedText, StepLines } from "./AgentSteps";
 import { ImageCard, LockedImageCard } from "./ImageCard";
 
 const agent = { tools: "", run: "/run", nonce: "n" };
@@ -89,5 +90,35 @@ describe("LockedImageCard", () => {
     expect(markup).toContain("They start again on January 1, 2027.");
     expect(markup).not.toContain(strings.image_locked_get);
     expect(markup).not.toContain("page=ai-agent");
+  });
+});
+
+describe("a tool switched off on the MCP page", () => {
+  const admin = { location: { origin: "https://site.test", pathname: "/wp-admin/post.php" } };
+  const href = "https://site.test/wp-admin/admin.php?page=rwpai-settings&amp;path=mcp&amp;tab=tools&amp;tool=wordpress%2Fwp-save-image";
+
+  it("the error links to Active tools in a new tab", () => {
+    vi.stubGlobal("window", admin);
+    const markup = renderToStaticMarkup(<FailedText text={strings.ask_tool_off} toolOff="wordpress/wp-save-image" />);
+    expect(markup).toContain(strings.ask_tool_off);
+    expect(markup).toContain(`href="${href}"`);
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="noopener"');
+    expect(markup).toContain(strings.ask_tool_off_link);
+  });
+
+  it("a step line that hit it links there too; other failures don't", () => {
+    vi.stubGlobal("window", admin);
+    const off = renderToStaticMarkup(<StepLines steps={[{ id: "1", name: "wordpress/wp-save-image", text: "Save failed: This tool is switched off.", status: "failed", toolOff: true }]} />);
+    expect(off).toContain(`href="${href}"`);
+    const other = renderToStaticMarkup(<StepLines steps={[{ id: "2", name: "wordpress/wp-save-image", text: "Save failed: no", status: "failed" }]} />);
+    expect(other).not.toContain(strings.ask_tool_off_link);
+  });
+
+  it("outside wp-admin: the text only", () => {
+    vi.stubGlobal("window", { location: { origin: "https://site.test", pathname: "/hello/" } });
+    const markup = renderToStaticMarkup(<FailedText text={strings.ask_tool_off} toolOff="wordpress/wp-save-image" />);
+    expect(markup).toContain(strings.ask_tool_off);
+    expect(markup).not.toContain("<a");
   });
 });

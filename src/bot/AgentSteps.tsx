@@ -7,7 +7,9 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Box, Button, Link, Stack, Typography } from "@mui/material";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
-import type { StepView } from "./agent";
+import { UNDO_TOOL, type StepView } from "./agent";
+import { mcpToolUrl } from "./agentLink";
+import { LINK_SX } from "./linkStyle";
 import { isPutBackLink, putBack } from "./pageActions";
 
 const ICONS = {
@@ -18,6 +20,35 @@ const ICONS = {
   // Held until the admin saves (run 3, case 64): grey, never red.
   waiting: <HourglassEmptyRoundedIcon sx={{ fontSize: 15, color: "text.secondary" }} />,
 };
+
+/**
+ * A tool switched off on the MCP page (REST `tool_off`) is no dead end: AI Agent › MCP, step 3's "Active tools" tab,
+ * opens in a new tab with the tool searched. Nothing outside wp-admin.
+ */
+export function ToolOffLink({ tool }: { tool: string }) {
+  const href = mcpToolUrl(tool);
+  if (!href) return null;
+  return (
+    <Link href={href} target="_blank" rel="noopener" underline="always" title={strings.ask_tool_off_title} sx={{ ...LINK_SX, fontSize: "inherit" }} data-rwpbot-tool-off={tool}>
+      {strings.ask_tool_off_link}
+    </Link>
+  );
+}
+
+/** An error line's text, and when the tool is switched off on the MCP page, the link there. */
+export function FailedText({ text, toolOff }: { text: string; toolOff?: string }) {
+  return (
+    <>
+      {text}
+      {toolOff && (
+        <>
+          {" "}
+          <ToolOffLink tool={toolOff} />
+        </>
+      )}
+    </>
+  );
+}
 
 /**
  * What the assistant did on the site, one short line per tool: "✓ Listed 12 unused files". A change with its journal
@@ -46,6 +77,12 @@ export function StepLines({ steps, onUndo }: { steps: StepView[]; onUndo?: (chan
           <Box sx={{ display: "flex", pt: "2px", flexShrink: 0 }}>{ICONS[step.status]}</Box>
           <Typography variant="body2" sx={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>
             {step.text}
+            {step.toolOff && (
+              <>
+                {" "}
+                <ToolOffLink tool={step.name} />
+              </>
+            )}
             {step.undoUrl && isPutBackLink(step.undoUrl) && !putBackDone.includes(step.id) && (
               <>
                 {" · "}
@@ -92,7 +129,10 @@ export function StepLines({ steps, onUndo }: { steps: StepView[]; onUndo?: (chan
                 </Link>
                 {undoErrors[step.changeId] && (
                   <Box component="span" sx={{ display: "block", color: "error.main" }}>
-                    {strings.ask_agent_undo_failed.replace("%s", undoErrors[step.changeId])}
+                    <FailedText
+                      text={strings.ask_agent_undo_failed.replace("%s", undoErrors[step.changeId])}
+                      toolOff={undoErrors[step.changeId] === strings.ask_tool_off ? UNDO_TOOL : undefined}
+                    />
                   </Box>
                 )}
               </>

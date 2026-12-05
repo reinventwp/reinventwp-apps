@@ -88,6 +88,8 @@ const strings = {
   ask_soul_link: "See everything the AI Agent can do",
   ask_try: "Try asking",
   ask_drag: "Drag to move",
+  ask_resize: "Resize the assistant",
+  ask_resize_tip: "Drag to resize. Double-click to reset.",
   ask_privacy_title: "Privacy",
   ask_panel_mode: "Chat panel",
   ask_panel_mode_options: {
@@ -322,7 +324,7 @@ const strings = {
       label: "Auto",
       help: "Edits drafts, tags, excerpts, SEO and image details without asking. Asks before anything that goes live, deletes, or can't be undone.",
     },
-    bypass: { label: "Bypass Permissions", help: "Makes every change without asking, with Undo for each. Needs Full access on the MCP page." },
+    bypass: { label: "Bypass Permissions", help: "Makes every change without asking, with Undo for each." },
   },
   ask_mode_bypass_confirm_title: "Turn on Bypass Permissions?",
   ask_mode_bypass_confirm_text:
@@ -334,6 +336,9 @@ const strings = {
   ask_mode_bypass_chip_title: "Changes run without asking. Click to change the mode.",
   ask_mode_error: "Couldn't save. Please try again.",
   ask_agent_failed: "%s failed: %s",
+  ask_tool_off: "This tool is switched off.",
+  ask_tool_off_link: "Turn it on in the MCP page ↗",
+  ask_tool_off_title: "Opens AI Agent › MCP › Active tools in a new tab",
   ask_agent_skipped: "Couldn't %s, so answered without it",
   ask_agent_move_trash: "Move %s to %s (you can restore them)",
   ask_agent_restore: "Restore %s from %s",

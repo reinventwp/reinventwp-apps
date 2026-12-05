@@ -49,7 +49,8 @@ import ModeControl from "./ModeControl";
 import type { AgentModeSetting } from "./useAgentMode";
 import type { AssistantUsage } from "./usage";
 import { NEUTRAL_BORDER } from "../theme";
-import type { PanelMode, Placement } from "./placement";
+import { BESIDE_DEFAULT_WIDTH, BESIDE_MIN_WIDTH, besideWidthForKey, clampBesideWidth, type BesideWidth, type PanelMode, type Placement } from "./placement";
+import { SHIFT_MIN_WIDTH } from "./useShift";
 import ButtonDialog from "./ButtonDialog";
 import ChatHistory from "./ChatHistory";
 import type { ChatsConfig } from "./chats";
@@ -61,8 +62,8 @@ import type { BotAgentConfig, BotConfig } from "./types";
 import type { AssistantSource, AssistantSuggestion, ChatMessage, LiveReply } from "./useAssistant";
 import { timingLine } from "./timings";
 
-/** Width of the panel on wide screens; the page makes room for it. */
-export const PANEL_WIDTH = 400;
+/** Width of the panel on wide screens until the admin drags its edge (placement.ts); the page makes room for it. */
+export const PANEL_WIDTH = BESIDE_DEFAULT_WIDTH;
 
 /** Chat background: a soft off-white, so the white composer box and answer cards stand out (like Claude). */
 const CHAT_BG = "#F7F7F5";
@@ -158,6 +159,10 @@ interface AssistantPanelProps {
   mode?: AgentModeSetting;
   /** Services said the assistant is off (asked when the panel opened): a line says so above the conversation. */
   offline?: boolean;
+  /** Beside the page on a wide screen: the width the admin set by dragging the panel's left edge (Bot.tsx keeps it). */
+  besideWidth?: BesideWidth;
+  /** True while the admin drags that edge, so the page follows without easing. */
+  onBesideResizing?: (resizing: boolean) => void;
   /** The "Show timings" debug setting (SettingsDialog). */
   showTimings?: boolean;
   /** Only shows a conversation (a chat log): no input, no reply button. */
@@ -439,6 +444,8 @@ export default function AssistantPanel({
   mode,
   usage = null,
   offline = false,
+  besideWidth,
+  onBesideResizing,
   readOnly = false,
   showTimings = false,
   agent,
@@ -586,6 +593,10 @@ export default function AssistantPanel({
   const adminTop = surface === "wp-admin" ? (window.innerWidth >= 783 ? 32 : 46) : 0;
   const floating = useFloatingPanel({ floating: !embedded && panelMode === "over" && !isPhone, top: adminTop, onFloat: () => onPanelModeChange("over") });
   const placed = floating.geometry;
+  // Beside the page, wide enough for the page to make room (useShift): the left edge sets the width (operator, 12-05).
+  // Phones and narrow windows keep the fixed panel.
+  const wideBeside = useMediaQuery(`(min-width: ${SHIFT_MIN_WIDTH}px)`);
+  const resizableBeside = !embedded && panelMode === "beside" && wideBeside && !placed && Boolean(besideWidth);
   /** An empty chat shows the welcome scene; the header then blends into it. */
   const welcome = messages.length === 0;
   // The border sides of the handle under the pointer (or being dragged) light up, like Claude's app.
@@ -626,7 +637,13 @@ export default function AssistantPanel({
       }}
       onDragOver={(event: DragEvent) => event.preventDefault()}
       onDrop={onDrop}
-      style={placed ? { left: placed.x, top: placed.y, width: placed.width, height: placed.height, right: "auto", bottom: "auto" } : undefined}
+      style={
+        placed
+          ? { left: placed.x, top: placed.y, width: placed.width, height: placed.height, right: "auto", bottom: "auto" }
+          : resizableBeside && besideWidth
+            ? { width: besideWidth.width }
+            : undefined
+      }
       sx={embedded ? EMBEDDED_SX : {
         position: "fixed",
         // Focusable for Esc (tabIndex -1); a click inside shouldn't draw a focus ring around the whole panel.
@@ -1103,6 +1120,9 @@ export default function AssistantPanel({
       </Box>
       )}
 
+      {resizableBeside && besideWidth && (
+        <BesideEdge width={besideWidth.width} onChange={besideWidth.set} onReset={besideWidth.reset} onResizing={onBesideResizing} />
+      )}
       {placed && litHandle && <ResizeHighlight handle={litHandle} />}
       {placed &&
         HANDLES.map((handle) => (
@@ -1118,6 +1138,112 @@ export default function AssistantPanel({
       <ImageViewer src={viewing} onClose={() => setViewing(null)} />
       <TextViewer file={viewingFile} onClose={() => setViewingFile(null)} />
     </Box>
+  );
+}
+
+/** Width of the grab area on the docked panel's left edge, in px. */
+const BESIDE_EDGE = 8;
+
+/**
+ * The docked panel's left edge (beside the page): drag it to set the panel's width, and the page narrows with it.
+ * Arrow keys move it when focused (Shift: further), Home and End go to the narrowest and widest, and a double-click
+ * goes back to the default width. The pointer is captured, so the drag keeps going over the block editor's iframe.
+ */
+function BesideEdge({
+  width,
+  onChange,
+  onReset,
+  onResizing,
+}: {
+  width: number;
+  onChange: (width: number, save?: boolean) => void;
+  onReset: () => void;
+  onResizing?: (resizing: boolean) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ x: number; from: number; latest: number; frame: number; cursor: string; select: string } | null>(null);
+
+  const end = () => {
+    const current = drag.current;
+    if (!current) return;
+    drag.current = null;
+    if (current.frame) cancelAnimationFrame(current.frame);
+    document.body.style.cursor = current.cursor;
+    document.body.style.userSelect = current.select;
+    onChange(current.latest, true);
+    setDragging(false);
+    onResizing?.(false);
+  };
+
+  return (
+    <Box
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={strings.ask_resize}
+      aria-valuemin={BESIDE_MIN_WIDTH}
+      aria-valuemax={clampBesideWidth(Number.MAX_SAFE_INTEGER, typeof window === "undefined" ? 0 : window.innerWidth)}
+      aria-valuenow={width}
+      title={strings.ask_resize_tip}
+      tabIndex={0}
+      onPointerDown={(event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        drag.current = { x: event.clientX, from: width, latest: width, frame: 0, cursor: document.body.style.cursor, select: document.body.style.userSelect };
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+        setDragging(true);
+        onResizing?.(true);
+      }}
+      onPointerMove={(event: React.PointerEvent<HTMLDivElement>) => {
+        const current = drag.current;
+        if (!current) return;
+        // The panel sits on the right: moving the edge left widens it.
+        current.latest = clampBesideWidth(current.from + current.x - event.clientX, window.innerWidth);
+        if (current.frame) return;
+        current.frame = requestAnimationFrame(() => {
+          if (drag.current !== current) return;
+          current.frame = 0;
+          onChange(current.latest);
+        });
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onDoubleClick={onReset}
+      onKeyDown={(event: KeyboardEvent) => {
+        const next = besideWidthForKey(width, event.key, event.shiftKey, window.innerWidth);
+        if (next === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onChange(next, true);
+      }}
+      sx={{
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: 0,
+        width: BESIDE_EDGE,
+        zIndex: 3,
+        cursor: "col-resize",
+        touchAction: "none",
+        outline: "none",
+        // A thin line on the edge while hovered, focused or dragged.
+        "&::after": {
+          content: '""',
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: 2,
+          bgcolor: RESIZE_BLUE,
+          opacity: dragging ? 0.7 : 0,
+          transition: "opacity 0.15s ease",
+        },
+        "&:hover::after, &:focus-visible::after": { opacity: 0.7 },
+      }}
+    />
   );
 }
 

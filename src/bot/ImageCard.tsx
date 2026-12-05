@@ -5,7 +5,8 @@ import hubApps from "../apps";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import type { HubApp } from "../types";
-import { ApprovalCard } from "./AgentSteps";
+import { UNDO_TOOL } from "./agent";
+import { ApprovalCard, FailedText } from "./AgentSteps";
 import { suitePassStep } from "./agentLink";
 import { safePageContext } from "./pageContext";
 import {
@@ -86,7 +87,15 @@ export function ImageCard({
   const [changeId, setChangeId] = useState<number | undefined>(kept.changeId);
   const [undone, setUndone] = useState(Boolean(kept.undone));
   const [undoing, setUndoing] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorText] = useState("");
+  /** The tool switched off on the MCP page (REST `tool_off`) behind the error: the line links there. */
+  const [offTool, setOffTool] = useState<string | undefined>();
+  const setError = (text: string, toolOff?: string) => {
+    setErrorText(text);
+    setOffTool(text ? toolOff : undefined);
+  };
+  /** An outcome's error, keeping which tool was switched off. */
+  const failedWith = (outcome: { error?: string; toolOff?: string }) => setError(outcome.error ?? "", outcome.toolOff);
   /** Keeps the latest change's Undo (address and journal id) from an outcome. */
   const tookUndo = (outcome: { undo?: string; changeId?: number }) => {
     if (outcome.undo) setUndo(outcome.undo);
@@ -101,7 +110,7 @@ export function ImageCard({
     setError("");
     const why = await onUndo(changeId);
     setUndoing(false);
-    if (why) setError(why);
+    if (why) setError(why, why === strings.ask_tool_off ? UNDO_TOOL : undefined);
     else setUndone(true);
   };
   /** Replace waits for the admin's Approve on the card (spec: replacing goes through Approve). */
@@ -127,7 +136,7 @@ export function ImageCard({
     const kept = await saveToLibrary(agent, { ...image, ...(saved && { saved }) }, post || undefined);
     if (!kept.saved) {
       setBusy(false);
-      setError(kept.error ?? "");
+      failedWith(kept);
       return;
     }
     setSaved(kept.saved);
@@ -138,7 +147,7 @@ export function ImageCard({
         marks.push("featured_editor");
       } else if (post) {
         const set = await setFeaturedOnSite(agent, post, kept.saved);
-        if (set.error) setError(set.error);
+        if (set.error) failedWith(set);
         else {
           setClassicFeaturedField(document, kept.saved);
           marks.push("featured");
@@ -155,7 +164,7 @@ export function ImageCard({
         else setError(strings.image_replace_none);
       } else {
         const replaced = await replaceOnSite(agent, post, image.before.id, kept.saved);
-        if (replaced.error) setError(replaced.error);
+        if (replaced.error) failedWith(replaced);
         else {
           marks.push("replaced");
           tookUndo(replaced);
@@ -177,7 +186,7 @@ export function ImageCard({
     disarm.current = armDrop(window as Window & EditorWin, agent, (outcome) => {
       if (outcome.saved) setSaved(outcome.saved);
       tookUndo(outcome);
-      if (outcome.error) setError(outcome.error);
+      if (outcome.error) failedWith(outcome);
       else setDone((current) => [...new Set([...current, "saved" as Done, ...(outcome.inserted ? ["inserted" as Done] : [])])]);
     });
     // The drop's own handler runs before dragend; disarm after it, so a drop elsewhere leaves nothing behind.
@@ -285,7 +294,7 @@ export function ImageCard({
       )}
       {error && (
         <Typography variant="caption" color="error.main" component="p" sx={{ mt: 0.75 }}>
-          {strings.image_failed.replace("%s", error)}
+          {offTool ? <FailedText text={strings.ask_tool_off} toolOff={offTool} /> : strings.image_failed.replace("%s", error)}
         </Typography>
       )}
     </Box>

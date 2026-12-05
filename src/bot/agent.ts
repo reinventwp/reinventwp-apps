@@ -28,6 +28,8 @@ export interface StepView {
   changeId?: number;
   /** Undone from the chat: the line says so and its Undo is gone. */
   undone?: boolean;
+  /** Failed because the tool is switched off on the MCP page (REST `tool_off`): the line links there. */
+  toolOff?: true;
 }
 
 /** AI Agent's undo tool, by the assistant's name (wp_undo_change). */
@@ -368,6 +370,8 @@ function stepLineOnly(step: AgentStep, tool?: AgentTool): StepView {
   const asRest = restLine(step);
   if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, asRest?.ask ?? label), status: "declined" };
   if (asRest && !step.error) return { ...base, text: asRest.done, status: "done" };
+  // Switched off on the MCP page: said plainly, and the line links there (StepLines).
+  if (step.error && step.toolOff) return { ...base, text: fill(strings.ask_agent_failed, label, strings.ask_tool_off), status: "failed", toolOff: true };
   if (step.error) {
     const error = step.error.length > 120 ? `${step.error.slice(0, 119)}…` : step.error;
     return { ...base, text: fill(strings.ask_agent_failed, label, error), status: "failed" };
@@ -643,6 +647,8 @@ export interface ToolOutcome {
   check?: string;
   /** The journal can undo it: where its Undo is. */
   undo?: string;
+  /** AI Agent refused: the tool is switched off on the MCP page (REST `tool_off`, 409). */
+  toolOff?: true;
   /** Page actions (pageActions.ts): this call's line on a card for several fills, and how that card reads. */
   item?: string;
   groupText?: (items: string[]) => string;
@@ -681,7 +687,7 @@ export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, a
     }
     if (!response.ok || !isObject(body) || body.ok !== true) {
       const message = isObject(body) && typeof body.message === "string" && body.message ? body.message : strings.ask_agent_error;
-      return { result: null, error: message };
+      return { result: null, error: message, ...(isObject(body) && body.code === "tool_off" && { toolOff: true as const }) };
     }
     if (check) return { result: null, check: typeof body.check === "string" ? body.check : "read" };
     const auto = isObject(body.auto) && typeof body.auto.text === "string" && body.auto.text ? { text: body.auto.text.slice(0, 200), ...(typeof body.auto.url === "string" && { url: body.auto.url }) } : undefined;
@@ -927,7 +933,11 @@ export interface AgentLoop {
  * continues without asking again, while other ids or items still need their own approval.
  */
 /** A step's wait and stale-field marks from its outcome. */
-const extras = (outcome: ToolOutcome): Pick<AgentStep, "waiting" | "stale"> => ({ ...(outcome.waiting && { waiting: true as const }), ...(outcome.stale?.length && { stale: outcome.stale }) });
+const extras = (outcome: ToolOutcome): Pick<AgentStep, "waiting" | "stale" | "toolOff"> => ({
+  ...(outcome.waiting && { waiting: true as const }),
+  ...(outcome.stale?.length && { stale: outcome.stale }),
+  ...(outcome.toolOff && { toolOff: true as const }),
+});
 
 export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = [], question = "", screen = "", ask, run, approve, turnOn, onProgress }: AgentLoop) {
   let tools = siteTools;

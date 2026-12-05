@@ -22,8 +22,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Auto mode in the assistant", () => {
   it("reads AI Agent's mode answer, and nothing else", () => {
-    expect(readModeState({ mode: "auto", ready: true, note: "" })).toEqual({ mode: "auto", ready: true, note: "", bypass: false });
-    expect(readModeState({ mode: "auto", ready: false, note: "Auto needs Undo." })).toEqual({ mode: "auto", ready: false, note: "Auto needs Undo.", bypass: false });
+    expect(readModeState({ mode: "auto", ready: true, note: "" })).toEqual({ mode: "auto", ready: true, note: "" });
+    expect(readModeState({ mode: "auto", ready: false, note: "Auto needs Undo." })).toEqual({ mode: "auto", ready: false, note: "Auto needs Undo." });
     expect(readModeState({ mode: "everything" })).toBeNull();
     expect(readModeState(null)).toBeNull();
     expect(readModeState("auto")).toBeNull();

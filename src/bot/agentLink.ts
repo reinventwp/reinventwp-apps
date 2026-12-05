@@ -27,3 +27,18 @@ function agentStep(apps: HubApp[], keyWhenActive: boolean): { href: string; labe
   if (agent?.state === "missing" && agent.install_url) return { href: agent.install_url, label: strings.ask_notice_install_agent, external: false };
   return { href: AGENT_PLUGIN_URL, label: strings.ask_notice_get_agent, external: true };
 }
+
+/** AI Agent's admin page (its React app routes by `path`). */
+const AGENT_PAGE = "rwpai-settings";
+
+/**
+ * AI Agent › MCP for a tool switched off there (REST `tool_off`): this site's own wp-admin (read from the open page,
+ * so a site in a sub-folder works), at step 3's "Active tools" tab with the tool searched (`tab`/`tool`, AI Agent's
+ * admin app; an older build ignores them and still opens the MCP page). "" when the page isn't in wp-admin.
+ */
+export function mcpToolUrl(tool = "", here: { origin: string; pathname: string } = window.location): string {
+  const at = here.pathname.indexOf("/wp-admin/");
+  if (at < 0) return "";
+  const admin = `${here.origin}${here.pathname.slice(0, at + "/wp-admin/".length)}`;
+  return `${admin}admin.php?page=${AGENT_PAGE}&path=mcp&tab=tools${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`;
+}
