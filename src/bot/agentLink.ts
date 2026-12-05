@@ -31,14 +31,18 @@ function agentStep(apps: HubApp[], keyWhenActive: boolean): { href: string; labe
 /** AI Agent's admin page (its React app routes by `path`). */
 const AGENT_PAGE = "rwpai-settings";
 
+/** AI Agent › MCP, step 3 "Choose what connected apps may do": the admin's SectionWrap ids. */
+const TOOLS_STEP_PATH = "mcp>mcp_tools";
+
 /**
- * AI Agent › MCP for a tool switched off there (REST `tool_off`): this site's own wp-admin (read from the open page,
- * so a site in a sub-folder works), at step 3's "Active tools" tab with the tool searched (`tab`/`tool`, AI Agent's
- * admin app; an older build ignores them and still opens the MCP page). "" when the page isn't in wp-admin.
+ * AI Agent › MCP for a tool switched off there (REST `tool_off`), the admin's own deep link: `path` names step 3
+ * "Choose what connected apps may do" (mcp>mcp_tools) and `spotlight=1`, so the page scrolls to that card and
+ * spotlights it; the admin explores from there (operator, 12-05: focus the card, not the tool's row). On this site's
+ * own wp-admin (read from the open page, so a site in a sub-folder works); "" outside wp-admin.
  */
-export function mcpToolUrl(tool = "", here: { origin: string; pathname: string } = window.location): string {
+export function mcpToolUrl(here: { origin: string; pathname: string } = window.location): string {
   const at = here.pathname.indexOf("/wp-admin/");
   if (at < 0) return "";
   const admin = `${here.origin}${here.pathname.slice(0, at + "/wp-admin/".length)}`;
-  return `${admin}admin.php?page=${AGENT_PAGE}&path=mcp&tab=tools${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`;
+  return `${admin}admin.php?page=${AGENT_PAGE}&path=${encodeURIComponent(TOOLS_STEP_PATH)}&spotlight=1`;
 }

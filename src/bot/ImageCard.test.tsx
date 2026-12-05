@@ -95,9 +95,9 @@ describe("LockedImageCard", () => {
 
 describe("a tool switched off on the MCP page", () => {
   const admin = { location: { origin: "https://site.test", pathname: "/wp-admin/post.php" } };
-  const href = "https://site.test/wp-admin/admin.php?page=rwpai-settings&amp;path=mcp&amp;tab=tools&amp;tool=wordpress%2Fwp-save-image";
+  const href = "https://site.test/wp-admin/admin.php?page=rwpai-settings&amp;path=mcp%3Emcp_tools&amp;spotlight=1";
 
-  it("the error links to Active tools in a new tab", () => {
+  it("the error links to the MCP page, step 3, in a new tab", () => {
     vi.stubGlobal("window", admin);
     const markup = renderToStaticMarkup(<FailedText text={strings.ask_tool_off} toolOff="wordpress/wp-save-image" />);
     expect(markup).toContain(strings.ask_tool_off);

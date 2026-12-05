@@ -31,7 +31,7 @@ export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRest
         position: "fixed",
         [side]: 20,
         bottom: 20,
-        zIndex: 9988,
+        zIndex: 2147483000,
         transform,
         touchAction: "none",
         ...(dragging && { cursor: "grabbing", "& *": { cursor: "grabbing !important" } }),

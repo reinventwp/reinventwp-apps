@@ -22,11 +22,11 @@ const ICONS = {
 };
 
 /**
- * A tool switched off on the MCP page (REST `tool_off`) is no dead end: AI Agent › MCP, step 3's "Active tools" tab,
- * opens in a new tab with the tool searched. Nothing outside wp-admin.
+ * A tool switched off on the MCP page (REST `tool_off`) is no dead end: AI Agent › MCP opens in a new tab with step 3
+ * "Choose what connected apps may do" spotlit. Nothing outside wp-admin.
  */
 export function ToolOffLink({ tool }: { tool: string }) {
-  const href = mcpToolUrl(tool);
+  const href = mcpToolUrl();
   if (!href) return null;
   return (
     <Link href={href} target="_blank" rel="noopener" underline="always" title={strings.ask_tool_off_title} sx={{ ...LINK_SX, fontSize: "inherit" }} data-rwpbot-tool-off={tool}>

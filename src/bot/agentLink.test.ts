@@ -18,11 +18,10 @@ describe("AI Agent steps", () => {
 });
 
 describe("a tool switched off on the MCP page", () => {
-  it("links to this site's MCP page at Active tools, with the tool, and nothing outside wp-admin", () => {
-    expect(mcpToolUrl("wordpress/wp-save-image", { origin: "https://site.test", pathname: "/blog/wp-admin/post.php" })).toBe(
-      "https://site.test/blog/wp-admin/admin.php?page=rwpai-settings&path=mcp&tab=tools&tool=wordpress%2Fwp-save-image",
-    );
-    expect(mcpToolUrl("", { origin: "https://site.test", pathname: "/wp-admin/" })).toBe("https://site.test/wp-admin/admin.php?page=rwpai-settings&path=mcp&tab=tools");
-    expect(mcpToolUrl("wordpress/wp-save-image", { origin: "https://site.test", pathname: "/hello-world/" })).toBe("");
+  it("links to this site's MCP page, step 3 card (path + spotlight), and nothing outside wp-admin", () => {
+    const url = mcpToolUrl({ origin: "https://site.test", pathname: "/blog/wp-admin/post.php" });
+    expect(url).toBe("https://site.test/blog/wp-admin/admin.php?page=rwpai-settings&path=mcp%3Emcp_tools&spotlight=1");
+    expect(new URL(url).searchParams.get("path")).toBe("mcp>mcp_tools");
+    expect(mcpToolUrl({ origin: "https://site.test", pathname: "/hello-world/" })).toBe("");
   });
 });

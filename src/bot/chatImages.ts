@@ -14,6 +14,7 @@
  */
 
 import { changeIdOf, runAgentTool } from "./agent";
+import { keepSaved } from "./imageStore";
 import type { BotAgentConfig } from "./types";
 
 /** AI Agent's image tools, by the assistant's names. */
@@ -59,6 +60,8 @@ export interface ChatImage {
   newAlt?: boolean;
   /** The post a retouch's picture came from, when the question named it ("in post 2202"): Replace works there. */
   postId?: number;
+  /** After a reload: its picture is no longer kept in this browser (imageStore.ts); the chat shows a line instead. */
+  lost?: boolean;
 }
 
 /** An attachment the save tool answered. */
@@ -265,7 +268,10 @@ export const cardMemory = {
     return { done: kept?.done ?? (saved ? ["saved"] : []), undo: kept?.undo ?? "", ...(saved && { saved }), ...(kept?.changeId && { changeId: kept.changeId }), ...(kept?.undone && { undone: true }) };
   },
   set(key: string, memory: CardMemory) {
+    const before = cards.get(key)?.saved;
     cards.set(key, memory);
+    // Kept for a reload too (imageStore.ts), once per save.
+    if (memory.saved && memory.saved.id !== before?.id) void keepSaved(key, memory.saved);
     if (memory.saved) dragRegistry.update(key, memory.saved);
   },
 };

@@ -29,6 +29,7 @@ import {
 import { chatsApi, chatsConfig } from "./chats";
 import { asksNewAlt, asksRetouch, MAX_RETOUCH, notRetouched, readImages, RETOUCH_EDGE, RETOUCH_MAX_BYTES, retouchBudget, retouchPick, type ChatImage, type ImageLock, type RetouchSource } from "./chatImages";
 import { imageSrc, shrinkForRetouch, type PreparedImage } from "./images";
+import { keepImages, lightImages, restoreImages } from "./imageStore";
 import { fileSummary, type PreparedFile } from "./textFile";
 import { newChat, questionSession } from "./visitor";
 import { fetchUsage, readUsage, type AssistantUsage } from "./usage";
@@ -140,7 +141,7 @@ export interface ChatMessage {
   /** A question that sent the post's images to retouch: how many went, and which were too big to send. */
   /** `picked`: they came from the Media Library picker, not the post (the bubble says so). */
   retouch?: { sent: number; skipped: string[]; picked?: boolean };
-  /** Images the assistant made or retouched (chatImages.ts); in memory only: they can be megabytes. */
+  /** Images the assistant made or retouched (chatImages.ts); stored without their pictures, which IndexedDB keeps (imageStore.ts). */
   madeImages?: ChatImage[];
   /** The site asked for an image without the Suite Pass: the locked card. */
   imageLock?: ImageLock;
@@ -207,9 +208,9 @@ function writeChatId(id: number | null): void {
   }
 }
 
-/** What is saved: no full-size screenshots or file texts (memory only), no unfinished state. */
+/** What is saved: no full-size screenshots or file texts (memory only), no unfinished state; made images without their pictures (imageStore). */
 function savable(messages: ChatMessage[]): ChatMessage[] {
-  return messages.filter((message) => !message.working).map(({ full: _full, fileText: _fileText, approval: _approval, madeImages: _made, ...message }) => message);
+  return lightImages(messages.filter((message) => !message.working).map(({ full: _full, fileText: _fileText, approval: _approval, ...message }) => message));
 }
 /** Turns sent with each question (the service keeps at most 6). */
 const HISTORY_TURNS = 6;
@@ -230,9 +231,9 @@ function settle(message: ChatMessage): ChatMessage {
   return { ...rest, content: rest.content || strings.ask_agent_interrupted };
 }
 
-/** Messages as sessionStorage keeps them: big in-memory parts left out. */
+/** Messages as sessionStorage keeps them: big in-memory parts left out (made images' pictures go to imageStore). */
 function storable(messages: ChatMessage[]) {
-  return messages.map(({ full: _full, fileText: _fileText, madeImages: _made, ...message }) => message);
+  return lightImages(messages.map(({ full: _full, fileText: _fileText, ...message }) => message));
 }
 
 /** The admin's mode, read from AI Agent now (page actions); Manual when it can't be read or doesn't work yet. */
@@ -379,6 +380,24 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
     persistRef.current = persist;
     if (persist) setMessages(load());
   }, [persist]);
+
+  // Made images come back without their pictures (a reload, a chat opened from history): put them back from this
+  // browser (imageStore.ts); one no longer kept shows its Media Library copy, or a line.
+  useEffect(() => {
+    const bare = (image: ChatImage) => !image.src && !image.lost;
+    if (!messages.some((message) => message.madeImages?.some(bare))) return undefined;
+    let live = true;
+    void restoreImages(messages).then((restored) => {
+      if (!live) return;
+      const byKey = new Map(restored.flatMap((message) => message.madeImages ?? []).map((image) => [image.key, image]));
+      setMessages((current) =>
+        current.map((message) => (message.madeImages?.some(bare) ? { ...message, madeImages: message.madeImages.map((image) => (bare(image) && byKey.get(image.key)) || image) } : message)),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [messages]);
 
   useEffect(() => {
     if (!persistRef.current) return;
@@ -562,6 +581,8 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
         const answered = readUsage(body.data.usage);
         if (answered) setUsage(answered);
         const got = readImages(body.data, retouch.sources, window.location.origin);
+        // Kept in this browser for a reload or the chat reopened from history (imageStore.ts).
+        if (got.images.length) void keepImages(got.images);
         if (got.images.length || got.lock) {
           // A retouch keeps the post's alt text on Replace unless this question asked for new alt text.
           const newAlt = asksNewAlt(question);

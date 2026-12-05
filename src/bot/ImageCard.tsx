@@ -80,7 +80,7 @@ export function ImageCard({
   const [kept] = useState(() => cardMemory.get(image.key));
   const [saved, setSaved] = useState<SavedImage | undefined>(image.saved ?? kept.saved);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<Done[]>(kept.done as Done[]);
+  const [done, setDone] = useState<Done[]>((kept.done.length || !image.saved ? kept.done : ["saved"]) as Done[]);
   const [undo, setUndo] = useState(kept.undo);
   // The card's last journaled change: its Undo runs here, in the chat, like a step's (run 4, case 59: the link went to
   // the MCP page, which had no Undo for it).

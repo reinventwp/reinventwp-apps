@@ -386,7 +386,15 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
       ) : (
         message.content && <AnswerMarkdown text={message.content} />
       )}
-      {message.madeImages?.map((image) => <ImageCard key={image.key} image={image} agent={agent} onView={onView} onUndo={onUndo} />)}
+      {message.madeImages?.map((image) =>
+        image.lost ? (
+          <Typography key={image.key} variant="body2" color="text.secondary" sx={{ fontSize: "0.9rem" }}>
+            {strings.image_not_kept.replace("%s", image.title)}
+          </Typography>
+        ) : (
+          image.src && <ImageCard key={image.key} image={image} agent={agent} onView={onView} onUndo={onUndo} />
+        ),
+      )}
       {message.imageLock && <LockedImageCard lock={message.imageLock} apps={apps} paid={config.paid} />}
       {message.approval && <ApprovalCard text={message.approval.text} kind={message.approval.kind} onAnswer={onApprove} />}
       {!message.working && (
