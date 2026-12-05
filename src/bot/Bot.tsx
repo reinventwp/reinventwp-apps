@@ -10,6 +10,7 @@ import ChatLauncher from "./ChatLauncher";
 import StartChat from "./StartChat";
 import AssistantPanel, { PANEL_WIDTH } from "./AssistantPanel";
 import SettingsDialog from "./SettingsDialog";
+import StaleSaveDialog from "./StaleSaveDialog";
 import useDisplay from "./useDisplay";
 import useAgentMode from "./useAgentMode";
 import type { BotAgentConfig, BotConfig } from "./types";
@@ -80,24 +81,29 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   useEffect(() => embedStore.onOpenChat((id) => void assistant.openChat(id)), [assistant.openChat]);
   // The settings dialog lives here, not in the panel, so a host page can open it too (embed.ts openSettings).
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => setSettingsOpen(true);
   const display = useDisplay();
-  const agentMode = useAgentMode(config.surface === "wp-admin" ? (agent ?? hostAgent) : undefined, settingsOpen);
-  useEffect(() => embedStore.onOpenSettings(() => setSettingsOpen(true)), []);
+  // Read while the panel is open: its footer shows the mode ("Changes to your site") before the usage ring.
+  const agentMode = useAgentMode(config.surface === "wp-admin" ? (agent ?? hostAgent) : undefined, open || Boolean(host && !waiting));
+  useEffect(() => embedStore.onOpenSettings(() => openSettings()), []);
+  // The settings dialog, and the dialog that holds a page's Save over a value the assistant has since saved.
   const settings = (
-    <SettingsDialog
-      open={settingsOpen}
-      onClose={() => setSettingsOpen(false)}
-      surface={config.surface}
-      apps={apps}
-      display={display}
-      mode={agentMode}
-      panelMode={panelMode}
-      onPanelModeChange={setPanelMode}
-      placement={placement}
-      onPlacementChange={setPlacement}
-      showTimings={showTimings}
-      onShowTimingsChange={setShowTimings}
-    />
+    <>
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        surface={config.surface}
+        apps={apps}
+        display={display}
+        panelMode={panelMode}
+        onPanelModeChange={setPanelMode}
+        placement={placement}
+        onPlacementChange={setPlacement}
+        showTimings={showTimings}
+        onShowTimingsChange={setShowTimings}
+      />
+      {config.surface === "wp-admin" && <StaleSaveDialog />}
+    </>
   );
   // Tell a host page about every change, so it can save the chat (screenshots full size and file texts stay in memory).
   useEffect(() => {
@@ -130,9 +136,11 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
             <AssistantPanel
               embedded
               inline={inline}
-              onOpenSettings={inline ? () => setSettingsOpen(true) : undefined}
+              onOpenSettings={inline ? () => openSettings() : undefined}
+              mode={agentMode}
               readOnly={readOnly}
               apps={apps}
+              agent={readOnly ? undefined : (agent ?? hostAgent)}
               config={config}
               surface={config.surface}
               messages={assistant.messages}
@@ -154,6 +162,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
               usage={assistant.usage}
               savedAt={assistant.savedAt}
               onOpenChat={(id) => void assistant.openChat(id)}
+              onUndo={assistant.undoChange}
             />,
             host,
           )}
@@ -188,6 +197,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       {open && (
         <AssistantPanel
           apps={apps}
+          agent={readOnly ? undefined : (agent ?? hostAgent)}
           config={config}
           surface={config.surface}
           messages={assistant.messages}
@@ -209,7 +219,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           usage={assistant.usage}
           savedAt={assistant.savedAt}
           onOpenChat={(id) => void assistant.openChat(id)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onUndo={assistant.undoChange}
+          onOpenSettings={() => openSettings()}
+          mode={agentMode}
           offline={serviceOn === false}
         />
       )}

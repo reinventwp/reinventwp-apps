@@ -19,9 +19,63 @@ export interface StepView {
   name: string;
   text: string;
   /** skipped: a read that failed while the answer came anyway (shown grey, not as an error). */
-  status: "done" | "failed" | "declined" | "skipped";
+  status: "done" | "failed" | "declined" | "skipped" | "waiting";
+  /** A line under the step: the open page still shows the old value of a field this change saved. */
+  note?: string;
   /** A change Auto made without asking: where it can be undone (AI Agent's Usage list). */
   undoUrl?: string;
+  /** The journal's id for this change: the chat's Undo undoes it in place (wp_undo_change). */
+  changeId?: number;
+  /** Undone from the chat: the line says so and its Undo is gone. */
+  undone?: boolean;
+}
+
+/** AI Agent's undo tool, by the assistant's name (wp_undo_change). */
+export const UNDO_TOOL = "wordpress/wp-undo-change";
+/** AI Agent's "undo the last changes" tool (wp_undo_last). */
+export const UNDO_LAST_TOOL = "wordpress/wp-undo-last";
+
+/** The journal id a change answered (`change_id`), when it's one the journal can undo. */
+export function changeIdOf(result: unknown): number | undefined {
+  if (!isObject(result) || result.undoable !== undefined) return undefined;
+  const id = result.change_id;
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : undefined;
+}
+
+/** A done step's line turned into what undoing it does: "Published: QA bypass" → `Publish "QA bypass"`. */
+export function undoName(text: string): string {
+  const at = text.indexOf(": ");
+  const done = (at > 0 ? text.slice(0, at) : text).trim();
+  const what = at > 0 ? text.slice(at + 2).trim() : "";
+  const [first = "", ...rest] = done.split(" ");
+  const present = Object.entries(PAST).find(([, past]) => past === first)?.[0];
+  const verb = present ? present.charAt(0).toUpperCase() + present.slice(1) : /^[A-Z][a-z]+(sh|ch|ss|x)ed$/.test(first) ? first.slice(0, -2) : first;
+  const action = [verb, ...rest].join(" ");
+  return what ? `${action} "${what}"` : action;
+}
+
+/**
+ * The Approve card for AI Agent's undo tools in plain words: "Undo: Publish "QA bypass"" when the chat shows the change
+ * it undoes (`known`: change id → its line), else which change by number. "" for other tools.
+ */
+export function undoCardText(call: AgentToolCall, known: Map<number, string>): string {
+  if (call.name === UNDO_TOOL) {
+    const id = Number(call.input?.change_id);
+    const line = Number.isInteger(id) ? known.get(id) : undefined;
+    return line ? fill(strings.ask_agent_undo_card, undoName(line)) : fill(strings.ask_agent_undo_card_unknown, Number.isInteger(id) && id > 0 ? id : "?");
+  }
+  if (call.name === UNDO_LAST_TOOL) {
+    const count = Math.max(1, Math.min(20, Number(call.input?.count) || 1));
+    return count === 1 ? strings.ask_agent_undo_last_one : fill(strings.ask_agent_undo_last_many, count);
+  }
+  return "";
+}
+
+/** Every change the chat shows with its journal id: id → its line ("Published: QA bypass"). */
+export function knownChanges(messages: Array<{ steps?: StepView[] }>): Map<number, string> {
+  const known = new Map<number, string>();
+  for (const message of messages) for (const step of message.steps ?? []) if (step.changeId) known.set(step.changeId, step.text);
+  return known;
 }
 
 /** What Services answers: a normal answer, or tool calls (with an optional short message). */
@@ -58,12 +112,25 @@ const resultSize = (result: unknown) => (result === null || result === undefined
 /** Services' limit for one step's result, in JSON characters (CHATBOT:AGENT_TOOLS). */
 export const STEP_RESULT_MAX = 8000;
 
+/**
+ * What the model reads for a "Not now" on a Turn it on card. Services reads any decline as "The admin declined this
+ * action." and its prompt speaks of Approve, so the model told the admin to "press Approve" (run 3, case 49); the hub
+ * draws the card, so it names the card's real buttons.
+ */
+export const NOT_NOW_NOTE =
+  'Not run: this tool is switched off on the MCP page, and the admin pressed "Not now" on the "Turn it on" card. Don\'t call it again for this question. If they want it, they press "Turn it on" on the card the next time a question needs it (never say "Approve" for this card).';
+
 export function compactSteps(steps: AgentStep[]): AgentStep[] {
   // Services refuses a step whose result is over STEP_RESULT_MAX characters, so one never goes that big (an older
   // AI Agent could send one); the start kept is short enough to stay under it once its quotes are escaped again.
-  const out = steps.map((step) =>
-    resultSize(step.result) > STEP_RESULT_MAX ? { ...step, result: { truncated: true, start: `${JSON.stringify(step.result).slice(0, STEP_RESULT_MAX / 3)}…` } } : { ...step },
-  );
+  // A "Not now" goes as an error with the card's own words, not as a decline (see NOT_NOW_NOTE).
+  const out = steps.map((step) => {
+    if (step.notNow) {
+      const { declined: _declined, notNow: _notNow, ...rest } = step;
+      return { ...rest, result: null, error: NOT_NOW_NOTE };
+    }
+    return resultSize(step.result) > STEP_RESULT_MAX ? { ...step, result: { truncated: true, start: `${JSON.stringify(step.result).slice(0, STEP_RESULT_MAX / 3)}…` } } : { ...step };
+  });
   const newest = new Map<string, number>();
   out.forEach((step, index) => newest.set(step.name, index));
   out.forEach((step, index) => {
@@ -227,6 +294,7 @@ const PAST: Record<string, string> = {
   add: "Added",
   update: "Updated",
   change: "Changed",
+  publish: "Published",
   set: "Set",
   save: "Saved",
   rename: "Renamed",
@@ -280,15 +348,22 @@ function singular(text: string): string {
  * trash"; the label in the past tense with the result's count, or the label as it is.
  */
 export function stepLine(step: AgentStep, tool?: AgentTool): StepView {
-  const view = stepLineOnly(step, tool);
-  // Any change AI Agent's journal can undo shows its Undo, approved or made by Auto.
-  return view.status === "done" && step.undo && !view.undoUrl ? { ...view, undoUrl: step.undo } : view;
+  const line = stepLineOnly(step, tool);
+  const view = step.stale?.length ? { ...line, note: fill(strings.ask_agent_page_stale, step.stale.join(", ")) } : line;
+  // Any change AI Agent's journal can undo shows its Undo, approved or made by Auto; with its id it undoes in place.
+  const linked = view.status === "done" && step.undo && !view.undoUrl ? { ...view, undoUrl: step.undo } : view;
+  const changeId = linked.status === "done" && linked.undoUrl ? changeIdOf(step.result) : undefined;
+  return changeId ? { ...linked, changeId } : linked;
 }
 
 function stepLineOnly(step: AgentStep, tool?: AgentTool): StepView {
   const label = tool?.label || humanize(step.name);
   const base = { id: step.id, name: step.name };
+  if (step.waiting) return { ...base, text: strings.ask_agent_waiting_unsaved, status: "waiting" };
   // Auto ran it without a card: AI Agent's own line ("Changed the excerpt of: Hello world") and its Undo.
+  // A step never claims a change that didn't happen: a REST error in the result is a failure.
+  const refused = !step.error ? restError(step.result) : null;
+  if (refused) step = { ...step, error: refused };
   if (step.auto?.text && !step.error) return { ...base, text: step.auto.text, status: "done", ...(step.auto.url && { undoUrl: step.auto.url }) };
   const asRest = restLine(step);
   if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, asRest?.ask ?? label), status: "declined" };
@@ -354,6 +429,13 @@ function restName(result: unknown): string {
 export function restLine(step: AgentStep): { done: string; ask: string } | null {
   const input = step.input;
   if (!isObject(input) || typeof input.route !== "string") return null;
+  // Only the REST tools that run the route speak of what it did. "Get function details" only reads a route's
+  // description: its POST /wp/v2/users created nothing (D32, run 3: a green "Created a user").
+  if (/\/get-function-details$/.test(step.name)) {
+    const done = restLine({ ...step, name: "wordpress/run-api-function", result: null });
+    return done ? { done: `Looked up how to ${done.ask}`, ask: `look up how to ${done.ask}` } : null;
+  }
+  if (!/\/(run|read)-api-function$/.test(step.name)) return null;
   const method = typeof input.method === "string" ? input.method.toUpperCase() : "GET";
   const match = /^\/wp\/v2\/([a-z-]+)(?:\/(\d+|me))?/i.exec(input.route.split("?")[0]);
   const [one, many] = match ? (REST_NOUNS[match[1].toLowerCase()] ?? [match[1].replace(/s$/, ""), match[1]]) : ["site data", "site data"];
@@ -375,6 +457,33 @@ export function restLine(step: AgentStep): { done: string; ask: string } | null 
   if (one === "the settings") return { done: "Changed the settings", ask: "change the settings" };
   const created = name ? `the ${one} "${name}"` : `a ${one}`;
   return { done: `Created ${created}`, ask: `create a ${one}` };
+}
+
+/**
+ * The same line twice in a row (two reads that answer alike, C27 in run 3: "Read 9 media items" twice) shows once,
+ * with how many calls it took. Changes and failures always keep their own lines.
+ */
+export function mergeRepeats(views: StepView[]): StepView[] {
+  const out: StepView[] = [];
+  let repeats = 1;
+  for (const view of views) {
+    const last = out[out.length - 1];
+    const plain = (item: StepView) => item.status === "done" && !item.undoUrl;
+    if (last && plain(last) && plain(view) && view.text === last.text.replace(/ \(\d+ calls\)$/, "")) {
+      repeats += 1;
+      out[out.length - 1] = { ...last, text: `${view.text} (${repeats} calls)` };
+      continue;
+    }
+    repeats = 1;
+    out.push(view);
+  }
+  return out;
+}
+
+/** A REST error the REST tool passed on as its result ({ code, message, data: { status ≥ 400 } }): nothing changed. */
+export function restError(result: unknown): string | null {
+  if (!isObject(result) || typeof result.code !== "string" || typeof result.message !== "string" || !isObject(result.data)) return null;
+  return typeof result.data.status === "number" && result.data.status >= 400 ? result.message : null;
 }
 
 /**
@@ -471,10 +580,14 @@ export interface QuestionInput {
   session?: QuestionSession | null;
   /** wp-admin only: what the admin sees on the open page (pageContext.ts); Services reads it as untrusted data. */
   context?: PageContext | null;
+  /** wp-admin with AI Agent: offer the image tools (CHATBOT:IMAGE_TOOLS). */
+  imageTools?: boolean;
+  /** The post's images to retouch, shrunk and as base64 (chatImages.ts retouchPick). */
+  retouch?: Array<{ id?: number; url: string; title: string; data: string }>;
 }
 
 /** The body POSTed to Services' assistant. */
-export function questionBody({ question, history, images = [], file, surface, page, apps, agent, session, context }: QuestionInput) {
+export function questionBody({ question, history, images = [], file, surface, page, apps, agent, session, context, imageTools = false, retouch = [] }: QuestionInput) {
   const wpAdmin = surface === "wp-admin";
   return {
     question,
@@ -486,6 +599,8 @@ export function questionBody({ question, history, images = [], file, surface, pa
     ...(wpAdmin && { site: { apps: apps.map(({ slug, state, version }) => ({ slug, state, version })) } }),
     ...(wpAdmin && agent?.tools.length && { agent: { tools: toolsForService(agent.tools), steps: agent.steps } }),
     ...(wpAdmin && context && { context }),
+    ...(wpAdmin && imageTools && { image_tools: true }),
+    ...(wpAdmin && imageTools && retouch.length && { retouch_images: retouch.map(({ id, url, title, data }) => ({ ...(id && { id }), url, title, data })) }),
     ...(!wpAdmin && session && { session }),
   };
 }
@@ -528,6 +643,13 @@ export interface ToolOutcome {
   check?: string;
   /** The journal can undo it: where its Undo is. */
   undo?: string;
+  /** Page actions (pageActions.ts): this call's line on a card for several fills, and how that card reads. */
+  item?: string;
+  groupText?: (items: string[]) => string;
+  /** The hub held the call (unsaved edits in the editor): the turn ends with this answer, without another round. */
+  waiting?: string;
+  /** Fields of the open page that now show an old value (labels). */
+  stale?: string[];
 }
 
 /** The question and step a call belongs to: AI Agent counts Auto's changes by them (5 a step, 20 a question). */
@@ -595,6 +717,9 @@ export const MAX_TOOLS = 20;
 /** The tool the model calls first when the site has more tools than fit: it picks the app the question is about. */
 export const APP_PICKER = "reinventwp-apps/use-app";
 
+/** The hub's page actions (pageActions.ts PAGE_ACTION_TOOLS): page/show, page/fill, page/check, page/click, page/open. */
+const isPageActionName = (name: string) => name.startsWith("page/");
+
 /** A tool's plugin slug ("reinvent-database-cleaner" for "reinvent-database-cleaner/clean"). */
 const toolApp = (name: string) => name.split("/")[0];
 
@@ -608,9 +733,11 @@ const TURN_ON_MAX = 6;
  */
 export function turnOnGroup(tool: AgentTool, tools: AgentTool[], sent: AgentTool[], later: AgentToolCall[]): AgentTool[] {
   const app = toolApp(tool.name);
-  // Reads first: a question that reads shouldn't be asked to switch on the plugin's settings or delete tools.
-  const same = app === "wordpress" ? [] : sent.filter((item) => item.off && item.name !== tool.name && toolApp(item.name) === app).sort((a, b) => Number(b.readonly) - Number(a.readonly));
-  const called = later.map((call) => tools.find((item) => item.name === call.name)).filter((item): item is AgentTool => Boolean(item?.off) && item?.name !== tool.name);
+  // Only what the question needs (run 4, cases 45, 48, 50: reading the database size also turned on Optimize database
+  // tables). The plugin's other tools sent with the question join as reads only; this step's other calls join too,
+  // except a change on a read's card (it gets its own card when its turn comes).
+  const same = app === "wordpress" ? [] : sent.filter((item) => item.off && item.readonly && item.name !== tool.name && toolApp(item.name) === app);
+  const called = later.map((call) => tools.find((item) => item.name === call.name)).filter((item): item is AgentTool => Boolean(item?.off) && item?.name !== tool.name && (!tool.readonly || Boolean(item?.readonly)));
   const group = [tool];
   for (const item of [...called, ...same]) {
     if (group.length < TURN_ON_MAX && !group.some((other) => other.name === item.name)) group.push(item);
@@ -629,6 +756,8 @@ function words(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()
+      // "not used", "aren't used", "never used" ask about unused things (C25, run 3: Media Cleanup's tools say "unused").
+      .replace(/\b(?:not|never|isn't|aren't|wasn't|weren't)\s+(?:being\s+|been\s+)?used\b/g, "unused")
       .split(/[^a-z0-9]+/)
       .filter((word) => word.length > 2)
       .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word)),
@@ -689,6 +818,9 @@ const COMMON = new Set(["the", "and", "for", "which", "what", "have", "are", "wi
 export function matchingTools(tools: AgentTool[], question = "", max = FIRST_MATCHES): AgentTool[] {
   const asked = [...words(question)].filter((word) => !COMMON.has(word));
   if (!asked.length) return [];
+  // A Reinvent plugin that fits the question has the real answer (its own scan, its own data): its tools rank above
+  // AI Agent's general WordPress checks, and its status tool (the last scan's result) comes along (C25, run 3).
+  const reinvent = (tool: AgentTool) => /^reinvent-/.test(toolApp(tool.name));
   // A tool whose description quotes the question itself ("For questions like 'which posts have no featured image?'").
   const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const quoted = plain(question);
@@ -700,9 +832,15 @@ export function matchingTools(tools: AgentTool[], question = "", max = FIRST_MAT
       return { tool, index, score };
     })
     .filter((item) => item.score >= 3)
+    .map((item) => (reinvent(item.tool) ? { ...item, score: item.score + 3 } : item))
     .sort((a, b) => b.score - a.score || Number(a.tool.off === true) - Number(b.tool.off === true) || a.index - b.index)
-    .slice(0, max)
-    .map((item) => item.tool);
+    .flatMap((item) => {
+      if (!reinvent(item.tool) || item.tool.name.endsWith("/get-status")) return [item.tool];
+      const status = tools.find((tool) => tool.name === `${toolApp(item.tool.name)}/get-status`);
+      return status ? [status, item.tool] : [item.tool];
+    })
+    .filter((tool, at, list) => list.indexOf(tool) === at)
+    .slice(0, max);
 }
 
 /** The REST API tool: reads and changes anything the REST API reaches, so it's sent whenever WordPress' tools are. */
@@ -730,7 +868,9 @@ export function firstTools(tools: AgentTool[], pageTools: string[] = [], apps: H
   const add = (list: AgentTool[]) => {
     for (const tool of list) if (picked.length < MAX_TOOLS - 1 && !picked.includes(tool)) picked.push(tool);
   };
-  add(tools.filter((tool) => pageTools.includes(tool.name)));
+  // The open page's own tools and the page actions (page/fill, page/check…) always fit: without them the model is told
+  // it can't act on the page and saves a field with a site tool instead (Fix bug's "set the tagline" check, 12-05).
+  add(tools.filter((tool) => pageTools.includes(tool.name) || isPageActionName(tool.name)));
   add(matchingTools(tools, question));
   const app = screenApp(screen);
   if (app === "wordpress" || picked.some((tool) => toolApp(tool.name) === "wordpress")) add([REST_READ_TOOL, REST_TOOL].map((name) => tools.find((tool) => tool.name === name)).filter((tool): tool is AgentTool => Boolean(tool)));
@@ -746,10 +886,12 @@ export function pickedTools(tools: AgentTool[], app: unknown, steps: AgentStep[]
   const mine = tools.filter((tool) => toolApp(tool.name) === app);
   if (!mine.length) return null;
   const used = tools.filter((tool) => steps.some((step) => step.name === tool.name));
-  const rest = mine.filter((tool) => !used.includes(tool));
+  // The page actions stay too (see firstTools).
+  const page = tools.filter((tool) => isPageActionName(tool.name) && !used.includes(tool));
+  const rest = mine.filter((tool) => !used.includes(tool) && !page.includes(tool));
   // Only an app with more tools than fit is ranked by the question; otherwise the list keeps its own order.
   const own = mine.length > MAX_TOOLS ? rankTools(rest, question) : rest;
-  return [...used, ...own].slice(0, MAX_TOOLS);
+  return [...used, ...page, ...own].slice(0, MAX_TOOLS);
 }
 
 export interface AgentLoop {
@@ -784,6 +926,9 @@ export interface AgentLoop {
  * input, so a batch job called again with the same input ("watermark all images", one step per call)
  * continues without asking again, while other ids or items still need their own approval.
  */
+/** A step's wait and stale-field marks from its outcome. */
+const extras = (outcome: ToolOutcome): Pick<AgentStep, "waiting" | "stale"> => ({ ...(outcome.waiting && { waiting: true as const }), ...(outcome.stale?.length && { stale: outcome.stale }) });
+
 export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = [], question = "", screen = "", ask, run, approve, turnOn, onProgress }: AgentLoop) {
   let tools = siteTools;
   const steps: AgentStep[] = [];
@@ -819,7 +964,7 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
       }
       if (tool.off && offDeclined.has(tool.name)) {
         // Not now on this question's Turn it on card covered it: no second card.
-        steps.push({ ...call, result: null, declined: true });
+        steps.push({ ...call, result: null, declined: true, notNow: true });
         continue;
       }
       if (tool.off) {
@@ -837,7 +982,7 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
         const now = fresh?.find((item) => item.name === call.name);
         if (!fresh || !now || now.off) {
           offGroup.forEach((item) => offDeclined.add(item.name));
-          steps.push({ ...call, result: null, declined: true });
+          steps.push({ ...call, result: null, declined: true, notNow: true });
           continue;
         }
         tools = fresh;
@@ -850,7 +995,9 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
       }
       let approved = false;
       if (needsApproval(tool)) {
-        approved = groupApproved.has(callKey(call)) || (tool.destructive ? approvedCalls.has(callKey(call)) : approvedTools.has(tool.name));
+        approved = groupApproved.has(callKey(call)) || (!tool.pageAction && (tool.destructive ? approvedCalls.has(callKey(call)) : approvedTools.has(tool.name)));
+        // A page action approved on a group's card is used once: the same id later may name another control.
+        if (tool.pageAction && approved) groupApproved.delete(callKey(call));
         let text: string | undefined;
         let group: AgentToolCall[] = [];
         if (!approved && tool.siteChecks) {
@@ -859,8 +1006,9 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
           onProgress({ steps: steps.slice(), message, running: call });
           const first = await run(call, false, at);
           if (first.approval === undefined) {
-            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }), ...(first.auto && { auto: first.auto }), ...(first.undo && { undo: first.undo }) });
+            steps.push({ ...call, result: first.result ?? null, ...(first.error && { error: first.error }), ...(first.auto && { auto: first.auto }), ...(first.undo && { undo: first.undo }), ...extras(first) });
             onProgress({ steps: steps.slice(), message, running: null });
+            if (first.waiting) return { reply: { answer: first.waiting }, steps, message, stopped: false };
             continue;
           }
           text = first.approval || undefined;
@@ -870,13 +1018,25 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
             const rest: { call: AgentToolCall; text: string }[] = [];
             for (const later of fitting.slice(index + 1)) {
               const laterTool = tools.find((item) => item.name === later.name);
+              if (tool.pageAction) {
+                // Fills and ticks that follow at once share the card; a click (save or not), a show or anything
+                // else ends the group, so a card never covers a save.
+                if (!laterTool?.pageAction) break;
+                const seen = await run(later, false, at, true);
+                if (!seen.item) break;
+                rest.push({ call: later, text: seen.item });
+                continue;
+              }
               if (!laterTool?.siteChecks || laterTool.off) continue;
               const seen = await run(later, false, at, true);
               if (seen.limit) rest.push({ call: later, text: seen.approval ?? "" });
             }
             if (rest.length) {
               group = rest.map((item) => item.call);
-              text = limitText(first.limit, [text ?? approvalText(tool, call), ...rest.map((item) => item.text)]);
+              text =
+                tool.pageAction && first.groupText
+                  ? first.groupText([first.item ?? text ?? "", ...rest.map((item) => item.text)])
+                  : limitText(first.limit, [text ?? approvalText(tool, call), ...rest.map((item) => item.text)]);
             }
           }
         }
@@ -891,13 +1051,17 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
           continue;
         }
         group.forEach((later) => groupApproved.add(callKey(later)));
-        if (tool.destructive) approvedCalls.add(callKey(call));
+        if (tool.pageAction) {
+          // Never remembered: each page action is approved on its own card.
+        } else if (tool.destructive) approvedCalls.add(callKey(call));
         else approvedTools.add(tool.name);
       }
       onProgress({ steps: steps.slice(), message, running: call });
       const outcome = await run(call, approved, at);
-      steps.push({ ...call, result: outcome.result ?? null, ...(outcome.error && { error: outcome.error }), ...(outcome.undo && { undo: outcome.undo }) });
+      steps.push({ ...call, result: outcome.result ?? null, ...(outcome.error && { error: outcome.error }), ...(outcome.undo && { undo: outcome.undo }), ...(tool.pageAction && outcome.auto && { auto: outcome.auto }), ...extras(outcome) });
       onProgress({ steps: steps.slice(), message, running: null });
+      // A held call (unsaved edits in the editor) ends the turn with the hub's own answer: no second round (run 3, 64).
+      if (outcome.waiting) return { reply: { answer: outcome.waiting }, steps, message, stopped: false };
     }
     if (pick) {
       // The picked app's tools from now on; an unknown app leaves only the tools already used, so the model answers.

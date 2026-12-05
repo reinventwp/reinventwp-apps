@@ -37,6 +37,8 @@ export interface BotAgentConfig {
   run: string;
   /** wp_rest nonce, sent as X-WP-Nonce. */
   nonce: string;
+  /** AI Agent's own plugin file ("ai-agent/ai-agent.php", AI Agent 1.1.0+): page actions never deactivate, delete, update or edit it. */
+  self?: string;
   /** AI Agent REST `chats`: where chats are saved (AI Agent 1.0.5+); without it chats aren't saved. */
   chats?: string;
   /**
@@ -70,6 +72,11 @@ export interface AgentTool {
    * once with no card, a change comes back as needs_approval with the card's text in plain words.
    */
   siteChecks?: boolean;
+  /**
+   * A page action (pageActions.ts): the hub decides its card, and an approval is never remembered, so the same id on a
+   * page read again (it may name another control) asks again.
+   */
+  pageAction?: boolean;
 }
 
 /**
@@ -106,8 +113,14 @@ export interface AgentStep {
   result: unknown;
   error?: string;
   declined?: true;
+  /** Declined on a "Turn it on" card ("Not now"), not on an Approve card: the model is told which button it was. */
+  notNow?: true;
   /** AI Agent ran it without the Approve card (Auto): the step's line and where it can be undone. */
   auto?: { text: string; url?: string };
   /** A change AI Agent's journal can undo (approved or Auto): where its Undo is (AI Agent › MCP › Usage). */
   undo?: string;
+  /** The guard held it (the post open in the editor has unsaved changes): a wait, not a failure (run 3, case 64). */
+  waiting?: true;
+  /** Fields of the open page that still show the value this change replaced (run 3, cases 68-69): their labels. */
+  stale?: string[];
 }

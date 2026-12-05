@@ -16,15 +16,20 @@ import {
   IconButton,
   InputBase,
   Link,
+  Menu,
+  MenuItem,
   Stack,
   Tooltip,
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
+import MediaPicker from "./MediaPicker";
+import { restGetter, type LibraryImage } from "./siteImages";
 import hubApps from "../apps";
 import strings, { ASK_EXAMPLES, SOUL_PHRASES } from "../strings";
 import { ApprovalCard, StepLines } from "./AgentSteps";
+import { ImageCard, LockedImageCard } from "./ImageCard";
 import AnswerMarkdown from "./AnswerMarkdown";
 import AttachmentStrip, { FileChip } from "./AttachmentStrip";
 import FeedbackForm from "./FeedbackForm";
@@ -40,6 +45,8 @@ import ThinkingIndicator, { thinkingSteps } from "./ThinkingIndicator";
 import PrivacyStory from "./PrivacyStory";
 import { quoteText, roomFor, splitQuote, withQuote } from "./quote";
 import UsageRing from "./UsageRing";
+import ModeControl from "./ModeControl";
+import type { AgentModeSetting } from "./useAgentMode";
 import type { AssistantUsage } from "./usage";
 import { NEUTRAL_BORDER } from "../theme";
 import type { PanelMode, Placement } from "./placement";
@@ -50,7 +57,7 @@ import SoulIntro, { AGENT_BLUE, AGENT_SHIMMER } from "./SoulIntro";
 import { agentLink } from "./agentLink";
 import { HANDLE_CURSOR, HANDLES, useFloatingPanel, type Handle } from "./floating";
 import type { HubApp } from "../types";
-import type { BotConfig } from "./types";
+import type { BotAgentConfig, BotConfig } from "./types";
 import type { AssistantSource, AssistantSuggestion, ChatMessage, LiveReply } from "./useAssistant";
 import { timingLine } from "./timings";
 
@@ -85,16 +92,24 @@ const EMBEDDED_SX = {
 /** Embedded, the composer sits in a centred column at most 760px wide, in line with the conversation. */
 const COLUMN_PADDING = { xs: 2, sm: "max(16px, calc((100% - 760px) / 2))" } as const;
 
+/** Stages that are work between the model's words (a picture, a search): shown even under text already written. */
+export const WORKING_STAGES = ["image", "search_website", "search_settings"];
+
 /** Services' live stage in words. */
-function stageText(stage: string): string {
+export function stageText(stage: string, retouching = false): string {
+  if (stage === "image") return retouching ? strings.ask_stage_retouch : strings.ask_stage_image;
   if (stage === "docs") return strings.ask_stage_docs;
   if (stage === "search_website") return strings.ask_stage_website;
   if (stage === "search_settings") return strings.ask_stage_settings;
+  // The model opened a hidden block after a tool result: its text comes only when the turn ends (Services b96f550).
+  if (stage === "working") return strings.ask_stage_working;
   return strings.ask_thinking;
 }
 
 interface AssistantPanelProps {
   apps: HubApp[];
+  /** AI Agent's REST config (wp-admin): image cards save and set images through it. */
+  agent?: BotAgentConfig;
   /** Where the bot runs; the feedback form reads its address and prefills from it. */
   config: BotConfig;
   /** In wp-admin the panel sits below the admin bar and the site's app list is sent. */
@@ -135,8 +150,12 @@ interface AssistantPanelProps {
   chatId?: number | null;
   savedAt?: number;
   onOpenChat?: (id: number) => void;
+  /** Undoes a journaled change from a step's Undo, in the chat (useAssistant undoChange). */
+  onUndo?: (changeId: number) => Promise<string>;
   /** Opens the assistant's settings (SettingsDialog, drawn by Bot.tsx); the header gets a gear. */
   onOpenSettings?: () => void;
+  /** "Changes to your site" (AI Agent 1.1.0+ in wp-admin): Manual, Auto or Bypass, picked in the footer before the usage ring. */
+  mode?: AgentModeSetting;
   /** Services said the assistant is off (asked when the panel opened): a line says so above the conversation. */
   offline?: boolean;
   /** The "Show timings" debug setting (SettingsDialog). */
@@ -266,6 +285,10 @@ interface MessageProps {
   onApprove: (approved: boolean) => void;
   /** The "Show timings" setting: a debug line under each answer that has timings. */
   showTimings?: boolean;
+  /** AI Agent's REST config: the image cards save and set images through it. */
+  agent?: BotAgentConfig;
+  /** Undoes a journaled change from its step's Undo; answers "" or why it couldn't. */
+  onUndo?: (changeId: number) => Promise<string>;
 }
 
 /** The part of an answer a message replies to: one quiet line with a reply mark. */
@@ -290,7 +313,7 @@ function QuoteLine({ text, onRemove }: { text: string; onRemove?: () => void }) 
   );
 }
 
-function Message({ message, apps, config, draft, onFeedbackSent, now, onView, onViewFile, onApprove, showTimings = false }: MessageProps) {
+function Message({ message, apps, config, draft, onFeedbackSent, now, onView, onViewFile, onApprove, showTimings = false, agent, onUndo }: MessageProps) {
   if (message.role === "user") {
     const quoted = splitQuote(message.content);
     return (
@@ -333,6 +356,11 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
               />
             </Box>
           )}
+          {message.retouch && (
+            <Typography variant="caption" color="text.secondary" component="p" data-rwpbot-retouch="" sx={{ mb: 0.5, textAlign: "right" }}>
+              {[message.retouch.sent ? (message.retouch.picked ? (message.retouch.sent === 1 ? strings.image_retouch_sent_picked_one : strings.image_retouch_sent_picked.replace("%d", String(message.retouch.sent))) : strings.image_retouch_sent.replace("%d", String(message.retouch.sent))) : "", message.retouch.skipped.length ? strings.image_retouch_skipped.replace("%s", message.retouch.skipped.join(", ")) : ""].filter(Boolean).join(" · ")}
+            </Typography>
+          )}
           {quoted.quote && <QuoteLine text={quoted.quote} />}
           <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", fontSize: "0.95rem" }}>
             {quoted.text}
@@ -345,7 +373,7 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
   return (
     <Stack spacing={1} sx={showActionsOnHover} data-rwpbot-answer="">
       {Boolean(message.research?.searches.length) && message.research && <ResearchDetail research={message.research} apps={apps} />}
-      {Boolean(message.steps?.length) && <StepLines steps={message.steps ?? []} />}
+      {Boolean(message.steps?.length) && <StepLines steps={message.steps ?? []} onUndo={onUndo} />}
       {message.failed ? (
         <Typography variant="body2" color="error.main" sx={{ whiteSpace: "pre-wrap", fontSize: "0.95rem" }}>
           {message.content}
@@ -353,6 +381,8 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
       ) : (
         message.content && <AnswerMarkdown text={message.content} />
       )}
+      {message.madeImages?.map((image) => <ImageCard key={image.key} image={image} agent={agent} onView={onView} onUndo={onUndo} />)}
+      {message.imageLock && <LockedImageCard lock={message.imageLock} apps={apps} paid={config.paid} />}
       {message.approval && <ApprovalCard text={message.approval.text} kind={message.approval.kind} onAnswer={onApprove} />}
       {!message.working && (
         <Box sx={{ mt: "2px !important", ml: -0.5 }}>
@@ -404,11 +434,14 @@ export default function AssistantPanel({
   chatId = null,
   savedAt = 0,
   onOpenChat,
+  onUndo,
   onOpenSettings,
+  mode,
   usage = null,
   offline = false,
   readOnly = false,
   showTimings = false,
+  agent,
 }: AssistantPanelProps) {
   const [draft, setDraft] = useState("");
   const last = messages[messages.length - 1];
@@ -434,6 +467,10 @@ export default function AssistantPanel({
   const [viewingFile, setViewingFile] = useState<{ name: string; summary: string; text: string } | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The attach menu (wp-admin with AI Agent): a file from the computer, or images from the Media Library (case 59).
+  const [attachMenu, setAttachMenu] = useState<HTMLElement | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const restGet = useMemo(() => (agent && surface === "wp-admin" && !readOnly ? restGetter(agent) : null), [agent, surface, readOnly]);
 
   // Reply to part of an answer (quote.ts): selecting text in an answer shows a Reply button above the selection.
   const listRef = useRef<HTMLDivElement>(null);
@@ -507,6 +544,25 @@ export default function AssistantPanel({
     const prepared = await Promise.all(images.slice(0, Math.max(room, 0)).map((file) => prepareImage(file).catch(() => null)));
     if (prepared.includes(null)) setAttachError(strings.ask_image_error);
     setAttachments((current) => [...current, ...prepared.filter((image): image is PreparedImage => image !== null)].slice(0, MAX_IMAGES));
+  };
+
+  /** Media Library picks: shrunk like a screenshot for the chat, and marked, so a retouch question sends them to retouch. */
+  const addLibrary = async (picked: LibraryImage[]) => {
+    setLibraryOpen(false);
+    const room = MAX_IMAGES - attachments.length;
+    const prepared = await Promise.all(
+      picked.slice(0, Math.max(room, 0)).map(async (item) => {
+        try {
+          const response = await fetch(item.url, { credentials: "same-origin" });
+          if (!response.ok) return null;
+          return { ...(await prepareImage(await response.blob())), library: { id: item.id, url: item.url, title: item.title } };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    setAttachError(prepared.includes(null) ? strings.ask_image_error : null);
+    setAttachments((current) => [...current, ...prepared.filter((image): image is NonNullable<typeof image> => image !== null)].slice(0, MAX_IMAGES));
   };
 
   const onPaste = (event: ClipboardEvent) => {
@@ -704,7 +760,7 @@ export default function AssistantPanel({
                     inputRef.current?.focus();
                   }}
                 >
-                  {strings.ask_new}
+                  {strings.ask_new_confirm}
                 </Button>
               </Stack>
             </>
@@ -785,6 +841,8 @@ export default function AssistantPanel({
             onViewFile={setViewingFile}
             onApprove={onApprove}
             showTimings={showTimings}
+            agent={agent}
+            onUndo={readOnly ? undefined : onUndo}
           />
         ))}
         {offline && (
@@ -793,8 +851,12 @@ export default function AssistantPanel({
           </Typography>
         )}
         {loading && !last?.approval && live?.text && !running ? (
-          // The answer as Services writes it; the finished answer replaces it.
-          <AnswerMarkdown text={live.text} />
+          // The answer as Services writes it; the finished answer replaces it. A picture being made or retouched after
+          // a first sentence still says so under it (run 3, cases 56/58: the text hid "Making the image…").
+          <>
+            <AnswerMarkdown text={live.text} />
+            {live.stage && WORKING_STAGES.includes(live.stage) && <ThinkingIndicator key={`live-${live.stage}`} steps={[stageText(live.stage, live.retouching)]} />}
+          </>
         ) : (
           loading &&
           !last?.approval && (
@@ -805,7 +867,7 @@ export default function AssistantPanel({
                 running
                   ? [`${running}…`]
                   : live?.stage
-                    ? [stageText(live.stage)]
+                    ? [stageText(live.stage, live.retouching)]
                     : last?.working
                       ? [strings.ask_thinking]
                       : thinkingSteps({ image: Boolean(last?.images?.length), file: Boolean(last?.file), wpAdmin: surface === "wp-admin" })
@@ -899,7 +961,8 @@ export default function AssistantPanel({
               <span>
                 <IconButton
                   aria-label={strings.ask_attach}
-                  onClick={() => fileRef.current?.click()}
+                  aria-haspopup={restGet ? "menu" : undefined}
+                  onClick={(event) => (restGet ? setAttachMenu(event.currentTarget) : fileRef.current?.click())}
                   disabled={(attachments.length >= MAX_IMAGES && Boolean(file)) || loading}
                   sx={{ width: 34, height: 34, color: "text.secondary", "&:hover, &:focus": { color: "primary.main" } }}
                 >
@@ -907,6 +970,41 @@ export default function AssistantPanel({
                 </IconButton>
               </span>
             </Tooltip>
+            {restGet && (
+              <>
+                <Menu
+                  open={Boolean(attachMenu)}
+                  anchorEl={attachMenu}
+                  onClose={() => setAttachMenu(null)}
+                  anchorOrigin={{ vertical: "top", horizontal: "left" }}
+                  transformOrigin={{ vertical: "bottom", horizontal: "left" }}
+                  // Above the floating panel (z-index 9989), like the usage ring's popup.
+                  sx={{ zIndex: 100000 }}
+                  slotProps={{ paper: { sx: { borderRadius: "12px", mt: -1, boxShadow: "0 12px 40px rgba(7, 21, 34, 0.16)" } } }}
+                >
+                  <MenuItem
+                    onClick={() => {
+                      setAttachMenu(null);
+                      fileRef.current?.click();
+                    }}
+                    sx={{ fontSize: "0.9rem" }}
+                  >
+                    {strings.ask_attach_file}
+                  </MenuItem>
+                  <MenuItem
+                    disabled={attachments.length >= MAX_IMAGES}
+                    onClick={() => {
+                      setAttachMenu(null);
+                      setLibraryOpen(true);
+                    }}
+                    sx={{ fontSize: "0.9rem" }}
+                  >
+                    {strings.ask_attach_library}
+                  </MenuItem>
+                </Menu>
+                <MediaPicker open={libraryOpen} get={restGet} room={Math.max(MAX_IMAGES - attachments.length, 0)} onClose={() => setLibraryOpen(false)} onPick={(picked) => void addLibrary(picked)} />
+              </>
+            )}
             <input
               ref={fileRef}
               type="file"
@@ -971,6 +1069,7 @@ export default function AssistantPanel({
           </Stack>
         </Box>
         <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1.5} sx={{ mt: 0.5, px: 0.5, minHeight: 24 }}>
+          {mode && <ModeControl mode={mode} />}
           {usage && <UsageRing usage={usage} apps={apps} paid={config.paid} />}
           <ButtonDialog
             title={strings.ask_privacy_title}

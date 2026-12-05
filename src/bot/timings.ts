@@ -7,6 +7,8 @@ export interface ModelCallTiming {
   ms: number;
   /** Time to the first answer token; missing when the call streamed nothing. */
   ttft_ms?: number;
+  /** Time to the first answer text sent on; missing on a tool round or when nothing streamed. */
+  first_text_ms?: number;
   input_tokens: number;
   cache_read_tokens: number;
   output_tokens: number;
@@ -54,6 +56,7 @@ export function readTiming(value: unknown): RoundTiming | null {
         model: typeof call.model === "string" ? call.model : "",
         ms: num(call.ms),
         ...(typeof call.ttft_ms === "number" && { ttft_ms: num(call.ttft_ms) }),
+        ...(typeof call.first_text_ms === "number" && { first_text_ms: num(call.first_text_ms) }),
         input_tokens: num(call.input_tokens),
         cache_read_tokens: num(call.cache_read_tokens),
         output_tokens: num(call.output_tokens),
@@ -65,7 +68,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const tokens = (count: number) => (count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count));
 
 /**
- * The line under an answer: "7.9 s · first words 2.6 s · 2 rounds: 4.4 s, 3.2 s · first token 2.3 s, 2.7 s ·
+ * The line under an answer: "7.9 s · first words 2.6 s · 2 rounds: 4.4 s, 3.2 s · first token 2.3 s, 2.7 s · first text 3.9 s ·
  * docs 0.4 s · 30.7k in (30.7k cached) · 234 out · site and network 0.3 s · Approve wait 6.0 s". "Site and
  * network" is the rest of the assistant's time: the site's tools, AI Agent and the connection.
  */
@@ -77,6 +80,8 @@ export function timingLine(timings: AnswerTimings): string {
     parts.push(`${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}: ${rounds.map((round) => seconds(round.total_ms)).join(", ")}`);
     const firsts = rounds.flatMap((round) => round.model_calls.filter((call) => call.ttft_ms !== undefined).map((call) => seconds(call.ttft_ms ?? 0)));
     if (firsts.length) parts.push(`first token ${firsts.join(", ")}`);
+    const texts = rounds.flatMap((round) => round.model_calls.filter((call) => call.first_text_ms !== undefined).map((call) => seconds(call.first_text_ms ?? 0)));
+    if (texts.length) parts.push(`first text ${texts.join(", ")}`);
     const docs = rounds.reduce((sum, round) => sum + round.docs_ms, 0);
     if (docs) parts.push(`docs ${seconds(docs)}`);
     const input = rounds.reduce((sum, round) => sum + round.input_tokens, 0);

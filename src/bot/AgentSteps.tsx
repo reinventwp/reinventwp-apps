@@ -1,21 +1,44 @@
+import { useState } from "react";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
+import HourglassEmptyRoundedIcon from "@mui/icons-material/HourglassEmptyRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Box, Button, Link, Stack, Typography } from "@mui/material";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import type { StepView } from "./agent";
+import { isPutBackLink, putBack } from "./pageActions";
 
 const ICONS = {
   done: <CheckRoundedIcon sx={{ fontSize: 15, color: "success.main" }} />,
   failed: <ErrorOutlineRoundedIcon sx={{ fontSize: 15, color: "error.main" }} />,
   declined: <BlockRoundedIcon sx={{ fontSize: 15, color: "text.disabled" }} />,
   skipped: <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled" }} />,
+  // Held until the admin saves (run 3, case 64): grey, never red.
+  waiting: <HourglassEmptyRoundedIcon sx={{ fontSize: 15, color: "text.secondary" }} />,
 };
 
-/** What the assistant did on the site, one short line per tool: "✓ Listed 12 unused files". */
-export function StepLines({ steps }: { steps: StepView[] }) {
+/**
+ * What the assistant did on the site, one short line per tool: "✓ Listed 12 unused files". A change with its journal
+ * id gets an Undo that undoes it right here (`onUndo`, AI Agent's wp_undo_change; the click is the approval); without
+ * one, the link to AI Agent › MCP › Usage.
+ */
+export function StepLines({ steps, onUndo }: { steps: StepView[]; onUndo?: (changeId: number) => Promise<string> }) {
+  // A page action's Put back (pageActions.ts) works once, in the page; then its link goes.
+  const [putBackDone, setPutBackDone] = useState<string[]>([]);
+  const [undoing, setUndoing] = useState<number | null>(null);
+  const [undoErrors, setUndoErrors] = useState<Record<number, string>>({});
+  const undo = (changeId: number) => {
+    if (!onUndo || undoing !== null) return;
+    setUndoing(changeId);
+    setUndoErrors(({ [changeId]: _gone, ...rest }) => rest);
+    void onUndo(changeId)
+      .then((error) => {
+        if (error) setUndoErrors((current) => ({ ...current, [changeId]: error }));
+      })
+      .finally(() => setUndoing(null));
+  };
   return (
     <Stack spacing={0.25} component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
       {steps.map((step) => (
@@ -23,13 +46,69 @@ export function StepLines({ steps }: { steps: StepView[] }) {
           <Box sx={{ display: "flex", pt: "2px", flexShrink: 0 }}>{ICONS[step.status]}</Box>
           <Typography variant="body2" sx={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>
             {step.text}
-            {step.undoUrl && (
+            {step.undoUrl && isPutBackLink(step.undoUrl) && !putBackDone.includes(step.id) && (
+              <>
+                {" · "}
+                <Link
+                  component="button"
+                  type="button"
+                  underline="hover"
+                  title={strings.page_put_back_title}
+                  sx={{ fontSize: "inherit", verticalAlign: "baseline" }}
+                  onClick={() => {
+                    // The whole group goes back (the step's fills and ticks), so all their links go.
+                    if (step.undoUrl) {
+                      const back = putBack(step.undoUrl);
+                      setPutBackDone((done) => [...done, step.id, ...back]);
+                    }
+                  }}
+                >
+                  {strings.page_put_back}
+                </Link>
+              </>
+            )}
+            {step.undone && (
+              <>
+                {" · "}
+                <Box component="span" data-rwpbot-undone="">
+                  {strings.ask_agent_undone}
+                </Box>
+              </>
+            )}
+            {!step.undone && step.changeId && onUndo && (
+              <>
+                {" · "}
+                <Link
+                  component="button"
+                  type="button"
+                  underline="hover"
+                  title={strings.ask_agent_undo_here_title}
+                  disabled={undoing !== null}
+                  onClick={() => step.changeId && undo(step.changeId)}
+                  sx={{ fontSize: "inherit", verticalAlign: "baseline" }}
+                  data-rwpbot-undo={step.changeId}
+                >
+                  {undoing === step.changeId ? strings.ask_agent_undoing : strings.ask_agent_undo}
+                </Link>
+                {undoErrors[step.changeId] && (
+                  <Box component="span" sx={{ display: "block", color: "error.main" }}>
+                    {strings.ask_agent_undo_failed.replace("%s", undoErrors[step.changeId])}
+                  </Box>
+                )}
+              </>
+            )}
+            {!step.undone && !(step.changeId && onUndo) && step.undoUrl && !isPutBackLink(step.undoUrl) && (
               <>
                 {" · "}
                 <Link href={step.undoUrl} target="_blank" rel="noopener" underline="hover" title={strings.ask_agent_undo_title} sx={{ fontSize: "inherit" }}>
                   {strings.ask_agent_undo}
                 </Link>
               </>
+            )}
+            {step.note && (
+              <Box component="span" data-rwpbot-step-note="" sx={{ display: "block", color: "warning.dark" }}>
+                {step.note}
+              </Box>
             )}
           </Typography>
         </Stack>

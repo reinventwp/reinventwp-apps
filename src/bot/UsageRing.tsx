@@ -125,6 +125,7 @@ export default function UsageRing({ usage, apps, paid = false }: { usage: Assist
           </Typography>
           <WindowRow label={strings.ask_usage_hour} window={usage.hour} />
           <WindowRow label={strings.ask_usage_month} window={usage.month} />
+          {usage.images && <WindowRow label={`${strings.ask_usage_images} · ${usage.images.used} / ${usage.images.limit}`} window={usage.images} />}
           {usage.plan === "free" && <FreeSteps apps={apps} paid={paid} />}
         </Stack>
       </Popover>

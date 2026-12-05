@@ -19,6 +19,8 @@ export interface AssistantUsage {
   month: UsageWindow;
   /** Whether the assistant is switched on; only the usage endpoint says it (answers' usage leaves it out). */
   available?: boolean;
+  /** The site's images this month (CHATBOT:IMAGE_TOOLS); left out on free sites (limit 0) and older Services. */
+  images?: UsageWindow;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,6 +46,8 @@ export function readUsage(value: unknown): AssistantUsage | null {
   if (!hour || !month) return null;
   const usage: AssistantUsage = { plan: value.plan === "pro" ? "pro" : "free", hour, month };
   if (typeof value.available === "boolean") usage.available = value.available;
+  const images = readWindow(value.images);
+  if (images) usage.images = images;
   return usage;
 }
 

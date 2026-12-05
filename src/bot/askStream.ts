@@ -94,3 +94,26 @@ export async function readAskReply(response: Response, on: AskStreamHandlers = {
     if (done) throw new Error("stream ended");
   }
 }
+
+/** AI Agent's proxy: the connection to Services broke before `done` (bot-actions.php, rwpai_bot_ask_stream_error). */
+export const ASK_CUT = "assistant_cut";
+
+/** A reply that stopped before its answer: AI Agent's "the connection broke" event. */
+export const isCutReply = (reply: AskReply) => !reply.ok && reply.body?.code === ASK_CUT;
+
+/**
+ * Sends the question and reads the reply, once more when the first reply stopped before `done` (Services restarted
+ * mid-request, run 4 cases 23 and 68): the stream ended, the network failed, or AI Agent said the connection broke.
+ * Safe because Services keeps nothing and tool calls only run after a complete reply. Only once, and never after
+ * `done` or a real `error` (a refusal, the limit, a timeout). The words shown so far are cleared before the resend.
+ */
+export async function readAskReplyOnce(send: () => Promise<Response>, on: AskStreamHandlers = {}): Promise<AskReply> {
+  try {
+    const reply = await readAskReply(await send(), on);
+    if (!isCutReply(reply)) return reply;
+  } catch {
+    // cut: sent again below
+  }
+  on.reset?.();
+  return readAskReply(await send(), on);
+}

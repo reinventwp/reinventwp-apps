@@ -22,6 +22,13 @@ describe("usage ring", () => {
     expect(readUsage({ ...usage, available: "no" })).not.toHaveProperty("available");
   });
 
+  it("reads the month's images when Services sends them", () => {
+    const images = { used: 3, limit: 50, resets_at: "2027-01-01T00:00:00.000Z" };
+    expect(readUsage({ ...usage, images })?.images).toEqual(images);
+    expect(readUsage(usage)).not.toHaveProperty("images");
+    expect(readUsage({ ...usage, images: { used: 1, limit: 0 } })?.images).toBeUndefined();
+  });
+
   it("fills with the window closest to its limit", () => {
     const read = readUsage(usage)!;
     expect(ringShare(read)).toBeCloseTo(0.194, 3);

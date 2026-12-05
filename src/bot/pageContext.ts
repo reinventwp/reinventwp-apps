@@ -9,6 +9,8 @@
  */
 
 export interface PageControl {
+  /** Page actions: "c1"…"c60" in list order, for this reading only (CHATBOT:PAGE_CONTEXT; spec "page actions"). */
+  id?: string;
   kind: "button" | "link" | "field";
   label: string;
   /** Fields: text, email, checkbox, select, textarea…; buttons and links: none. */
@@ -30,6 +32,33 @@ export interface PagePost {
   words: number;
   /** The post's slug as the editor has it ("" for a new post). */
   slug: string;
+  /** The images in its text, in order (CHATBOT:IMAGE_TOOLS): the model names them, the hub sends some to retouch. */
+  images?: Array<{ id?: number; url: string; alt?: string }>;
+}
+
+/** Most images listed for a post (Services' limit). */
+export const POST_IMAGES_MAX = 20;
+
+/**
+ * The images in a post's HTML, in order, each once: its address, its Media Library id (the wp-image-N class or an
+ * image block's id) and its alt text. Read with a regular expression, so nothing loads.
+ */
+export function postImages(html: string): NonNullable<PagePost["images"]> {
+  const images: NonNullable<PagePost["images"]> = [];
+  const seen = new Set<string>();
+  for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = match[0];
+    const attr = (name: string) => new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(tag);
+    const src = attr("src");
+    const url = (src?.[2] ?? src?.[3] ?? "").replace(/&amp;/g, "&").trim();
+    if (!url || url.startsWith("data:") || seen.has(url)) continue;
+    seen.add(url);
+    const id = Number(/\bwp-image-(\d+)\b/.exec(attr("class")?.[2] ?? attr("class")?.[3] ?? "")?.[1] ?? 0);
+    const alt = (attr("alt")?.[2] ?? attr("alt")?.[3] ?? "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
+    images.push({ url, ...(id > 0 && { id }), ...(alt && { alt: alt.slice(0, 200) }) });
+    if (images.length >= POST_IMAGES_MAX) break;
+  }
+  return images;
 }
 
 export interface PageContext {
@@ -134,6 +163,12 @@ export function postContent(html: string, win?: Win): Pick<PagePost, "content" |
   return { content: clip(whole, POST_CONTENT_MAX), length: whole.length, words };
 }
 
+/** `images` for a post, left out when it has none. */
+function withImages(html: string): Pick<PagePost, "images"> {
+  const images = postImages(html);
+  return images.length ? { images } : {};
+}
+
 /** The post open in the block editor, from its data store. */
 function blockEditorPost(win: Win): PagePost | undefined {
   const editor = win.wp?.data?.select?.("core/editor");
@@ -148,6 +183,7 @@ function blockEditorPost(win: Win): PagePost | undefined {
     status: String(attr("status") ?? ""),
     slug: clip(String(attr("slug") ?? ""), 200),
     ...postContent(content, win),
+    ...withImages(content),
   };
 }
 
@@ -165,13 +201,14 @@ function classicEditorPost(doc: Document, win: Win): PagePost | undefined {
     status: value("#original_post_status") || value("#hidden_post_status"),
     slug: clip(value("#post_name"), 200),
     ...postContent(html, win),
+    ...withImages(html),
   };
 }
 
-const visible = (element: Element) => (element as HTMLElement).getClientRects().length > 0;
+export const visible = (element: Element) => (element as HTMLElement).getClientRects().length > 0;
 
 /** A control's name as the admin reads it. */
-function labelOf(element: Element, doc: Document): string {
+export function labelOf(element: Element, doc: Document): string {
   const aria = element.getAttribute("aria-label") || element.getAttribute("title");
   const id = element.getAttribute("id");
   const forLabel = id ? doc.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent : "";
@@ -189,8 +226,8 @@ function valueOf(element: Element): string {
 }
 
 /** Buttons, links and fields of the main area, visible ones only, never secrets and never the assistant's own. */
-function controlsOf(main: Element, doc: Document, skip: Element | null): PageControl[] {
-  const controls: PageControl[] = [];
+function controlsOf(main: Element, doc: Document, skip: Element | null): { controls: PageControl[]; elements: Map<string, Element> } {
+  const found = new Map<PageControl, Element>();
   main.querySelectorAll("button, a[href], input, select, textarea, [role=button]").forEach((element) => {
     if (skip?.contains(element) || !visible(element)) return;
     if (element instanceof HTMLInputElement && ["hidden", "file"].includes(element.type)) return;
@@ -206,32 +243,53 @@ function controlsOf(main: Element, doc: Document, skip: Element | null): PageCon
         autocomplete: element.getAttribute("autocomplete") ?? "",
         label,
       });
-      if (!secret) controls.push({ kind: "field", label, type, value: valueOf(element) });
+      if (!secret) found.set({ kind: "field", label, type, value: valueOf(element) }, element);
       return;
     }
     const kind = element.tagName === "A" && !element.classList.contains("button") ? "link" : "button";
-    controls.push({ kind, label });
+    found.set({ kind, label }, element);
   });
-  return pickControls(controls);
+  const elements = new Map<string, Element>();
+  const controls = pickControls([...found.keys()]).map((control, index) => {
+    const id = `c${index + 1}`;
+    elements.set(id, found.get(control) as Element);
+    return { id, ...control };
+  });
+  return { controls, elements };
+}
+
+/** A reading of the open page: what is sent, and the element behind each control id (page actions). */
+export interface PageSnapshot {
+  context: PageContext;
+  elements: Map<string, Element>;
 }
 
 /**
  * The open page, or null outside wp-admin. `skip` is the assistant's own root, left out of the text and controls.
  */
 export function readPageContext(doc: Document = document, win: Win = window as Win, skip: Element | null = doc.getElementById("reinventwp-bot")): PageContext | null {
+  return readPageSnapshot(doc, win, skip)?.context ?? null;
+}
+
+/** readPageContext with the elements behind the control ids. */
+export function readPageSnapshot(doc: Document = document, win: Win = window as Win, skip: Element | null = doc.getElementById("reinventwp-bot")): PageSnapshot | null {
   const main = doc.querySelector("#wpbody-content") ?? doc.querySelector("#wpbody") ?? doc.body;
   if (!main) return null;
   const heading = doc.querySelector("#wpbody-content h1, .wrap h1, .editor-document-bar__title, .edit-post-header h1");
   let text = (main as HTMLElement).innerText ?? "";
   if (skip && main.contains(skip)) text = text.replace((skip as HTMLElement).innerText ?? "", " ");
   const post = blockEditorPost(win) ?? classicEditorPost(doc, win);
+  const { controls, elements } = controlsOf(main, doc, skip);
   return {
-    url: win.location.href.slice(0, 500),
-    screen: screenOf(win),
-    title: clip(heading?.textContent || doc.title, 200),
-    ...(post && { post }),
-    text: clip(text, PAGE_TEXT_MAX),
-    controls: controlsOf(main, doc, skip),
+    context: {
+      url: win.location.href.slice(0, 500),
+      screen: screenOf(win),
+      title: clip(heading?.textContent || doc.title, 200),
+      ...(post && { post }),
+      text: clip(text, PAGE_TEXT_MAX),
+      controls,
+    },
+    elements,
   };
 }
 
@@ -244,8 +302,13 @@ export function pageLabel(context: PageContext | null): string {
 }
 
 export function safePageContext(): PageContext | null {
+  return safePageSnapshot()?.context ?? null;
+}
+
+/** readPageSnapshot that never breaks a question. */
+export function safePageSnapshot(): PageSnapshot | null {
   try {
-    return readPageContext();
+    return readPageSnapshot();
   } catch {
     return null;
   }

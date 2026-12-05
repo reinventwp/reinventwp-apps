@@ -88,3 +88,15 @@ describe("pickControls", () => {
     expect(pickControls(many)).toHaveLength(CONTROLS_MAX);
   });
 });
+
+describe("postImages (CHATBOT:IMAGE_TOOLS)", () => {
+  it("lists the post's images in order, each once, with id and alt; no data: images", async () => {
+    const { postImages } = await import("./pageContext");
+    const html = `<!-- wp:image {"id":812} --><figure><img src="http://site.test/bread-1024x683.jpg" alt="Fresh &quot;bread&quot;" class="wp-image-812"/></figure><!-- /wp:image -->
+<p><img src='https://cdn.test/x.png'></p><img src="http://site.test/bread-1024x683.jpg" class="wp-image-812"><img src="data:image/png;base64,AAA">`;
+    expect(postImages(html)).toEqual([
+      { url: "http://site.test/bread-1024x683.jpg", id: 812, alt: 'Fresh "bread"' },
+      { url: "https://cdn.test/x.png" },
+    ]);
+  });
+});

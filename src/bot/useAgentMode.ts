@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BotAgentConfig } from "./types";
 
-/** Manual: every change waits for Approve. Auto: routine changes run without asking (AI Agent decides which). */
-export type AgentMode = "manual" | "auto";
+/**
+ * Manual: every change waits for Approve. Auto: routine changes run without asking (AI Agent decides which).
+ * Bypass (AI Agent 1.1.0, only while the MCP page's Full access is on): every change runs without asking, except
+ * what Undo can't undo, making anyone an Administrator, and past 50 changes for one question.
+ */
+export type AgentMode = "manual" | "auto" | "bypass";
 
-/** AI Agent's answer from `bot/mode`: the admin's choice, whether Auto can work now, and why not. */
+const MODES: AgentMode[] = ["manual", "auto", "bypass"];
+
+/** AI Agent's answer from `bot/mode`: the admin's choice, whether it can work now, why not, and whether Bypass is offered. */
 export interface AgentModeState {
   mode: AgentMode;
   ready: boolean;
   note: string;
+  /** Full access is on, so the Bypass card shows (older AI Agent: false). */
+  bypass: boolean;
 }
 
 export interface AgentModeSetting {
@@ -16,22 +24,41 @@ export interface AgentModeSetting {
   state: AgentModeState | null;
   saving: boolean;
   error: boolean;
-  change: (next: AgentMode) => void;
+  /** Bypass also needs `confirmed`: the admin pressed the confirm dialog's button (AI Agent refuses it without). */
+  change: (next: AgentMode, confirmed?: boolean) => void;
 }
 
 /** The mode from AI Agent's answer; null when it isn't one. */
 export function readModeState(body: unknown): AgentModeState | null {
   if (!body || typeof body !== "object") return null;
   const value = body as Record<string, unknown>;
-  if (value.mode !== "manual" && value.mode !== "auto") return null;
-  return { mode: value.mode, ready: value.ready === true, note: typeof value.note === "string" ? value.note.slice(0, 300) : "" };
+  if (!MODES.includes(value.mode as AgentMode)) return null;
+  return {
+    mode: value.mode as AgentMode,
+    ready: value.ready === true,
+    note: typeof value.note === "string" ? value.note.slice(0, 300) : "",
+    bypass: value.bypass === true,
+  };
+}
+
+/** The cards the settings show: Bypass only while Full access is on (or while it is still the stored choice). */
+export function modeOptions(state: AgentModeState | null): AgentMode[] {
+  if (!state) return [];
+  return MODES.filter((mode) => mode !== "bypass" || state.bypass || state.mode === "bypass");
+}
+
+/** What `bot/mode` gets for a choice; null for Bypass without the confirm (nothing is sent). */
+export function modeRequest(next: AgentMode, confirmed = false): { mode: AgentMode; confirm?: true } | null {
+  if (next !== "bypass") return { mode: next };
+  return confirmed ? { mode: next, confirm: true } : null;
 }
 
 /**
- * The "Changes to your site" setting: Manual or Auto, kept by AI Agent for this admin (user meta), so only this
- * dialog changes it; nothing the model reads or writes can. Read when the dialog opens, saved on each choice.
+ * The "Changes to your site" setting: Manual, Auto or Bypass, kept by AI Agent for this admin (user meta), so only
+ * the panel footer's mode control (ModeControl) changes it; nothing the model reads or writes can. Read while the
+ * panel is open, again each time `dialogOpen` turns true, and saved on each choice.
  */
-export default function useAgentMode(agent: BotAgentConfig | undefined, open: boolean): AgentModeSetting {
+export default function useAgentMode(agent: BotAgentConfig | undefined, open: boolean, dialogOpen = false): AgentModeSetting {
   const url = agent?.mode;
   const nonce = agent?.nonce ?? "";
   const [state, setState] = useState<AgentModeState | null>(null);
@@ -52,18 +79,19 @@ export default function useAgentMode(agent: BotAgentConfig | undefined, open: bo
     return () => {
       live = false;
     };
-  }, [open, url, nonce]);
+  }, [open, dialogOpen, url, nonce]);
 
   const change = useCallback(
-    (next: AgentMode) => {
-      if (!url || saving || state?.mode === next) return;
+    (next: AgentMode, confirmed = false) => {
+      const body = modeRequest(next, confirmed);
+      if (!url || saving || state?.mode === next || !body) return;
       setSaving(true);
       setError(false);
       fetch(url, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", "X-WP-Nonce": nonce },
-        body: JSON.stringify({ mode: next }),
+        body: JSON.stringify(body),
       })
         .then(async (response) => {
           const saved = response.ok ? readModeState(await response.json()) : null;

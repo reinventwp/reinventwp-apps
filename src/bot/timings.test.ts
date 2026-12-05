@@ -52,4 +52,14 @@ describe("timingLine", () => {
   it("says when the reply had no server timings", () => {
     expect(timingLine({ seconds: 5.2, rounds: [] })).toBe("5.2 s · no server timings (not streamed)");
   });
+  it("shows when the answer's text started, per call that sent any (first_text_ms, Services b96f550)", () => {
+    const tool = round(4400, 2300, 15000, 14900, 120);
+    const answer = round(5200, 1500, 15200, 15000, 90);
+    answer.model_calls[0] = { ...answer.model_calls[0], first_text_ms: 4800 } as typeof answer.model_calls[0];
+    const rounds = [readTiming(tool), readTiming(answer)].filter((item) => item !== null);
+    expect(rounds[1]?.model_calls[0].first_text_ms).toBe(4800);
+    expect(timingLine({ seconds: 10, rounds })).toBe("10.0 s · 2 rounds: 4.4 s, 5.2 s · first token 2.3 s, 1.5 s · first text 4.8 s · 30.2k in (29.9k cached) · 210 out · site and network 0.4 s");
+    // A null first_text_ms (a tool round) is left out.
+    expect(readTiming({ ...tool, model_calls: [{ ...tool.model_calls[0], first_text_ms: null }] })?.model_calls[0]).not.toHaveProperty("first_text_ms");
+  });
 });

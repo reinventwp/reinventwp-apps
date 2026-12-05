@@ -1,7 +1,19 @@
 import { Box } from "@mui/material";
+import { Children, isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import CodeBlock from "./CodeBlock";
+
+/** A cell's text, for telling short values ("4.1 MB", "wp_options") from sentences. */
+export function cellText(children: ReactNode): string {
+  return Children.toArray(children)
+    .map((child) => (typeof child === "string" || typeof child === "number" ? String(child) : isValidElement<{ children?: ReactNode }>(child) ? cellText(child.props.children) : ""))
+    .join("");
+}
+
+/** Short cells stay on one line (a name or a size is never split); longer ones wrap between words. */
+export const SHORT_CELL = 24;
+const cellClass = (children: ReactNode) => (cellText(children).trim().length <= SHORT_CELL ? "rwpbot-cell-short" : undefined);
 
 /**
  * Links and images from the model render as plain text: the model never writes links, the
@@ -12,7 +24,12 @@ const components: Components = {
   img: ({ alt }) => <>{alt}</>,
   // Code blocks get a copy button.
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-  // A table wider than the panel scrolls sideways inside the answer.
+  td: ({ children, style }) => (
+    <td style={style} className={cellClass(children)}>
+      {children}
+    </td>
+  ),
+  // A table wider than the panel scrolls sideways inside the answer (run 3, case 45: the narrow panel crushed it).
   table: ({ children }) => (
     <Box sx={{ overflowX: "auto", my: 1, border: "1px solid rgba(7, 21, 34, 0.12)", borderRadius: 2 }}>
       <table>{children}</table>
@@ -59,10 +76,14 @@ export default function AnswerMarkdown({ text }: { text: string }) {
         },
         // Comparison tables (prices, plans, limits): compact, header bold, numbers right-aligned.
         "& table": { width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", lineHeight: 1.45 },
-        "& th, & td": { px: 1.25, py: 0.75, textAlign: "left", borderBottom: "1px solid rgba(7, 21, 34, 0.08)", verticalAlign: "top" },
+        // Inside a table words never break in the middle: a column too wide makes the table scroll sideways instead.
+        "& th, & td": { px: 1.25, py: 0.75, textAlign: "left", borderBottom: "1px solid rgba(7, 21, 34, 0.08)", verticalAlign: "top", overflowWrap: "normal", wordBreak: "normal" },
         "& th": { fontWeight: 600, bgcolor: "rgba(7, 21, 34, 0.04)", whiteSpace: "nowrap" },
+        "& td.rwpbot-cell-short": { whiteSpace: "nowrap" },
+        "& td:not(.rwpbot-cell-short)": { minWidth: "11em" },
         "& tbody tr:last-of-type td": { borderBottom: 0 },
-        "& td:not(:first-of-type), & th:not(:first-of-type)": { textAlign: "right", whiteSpace: "nowrap" },
+        "& td:not(:first-of-type), & th:not(:first-of-type)": { textAlign: "right" },
+        "& td:not(:first-of-type):not(.rwpbot-cell-short)": { textAlign: "left" },
         "& pre code": { p: 0, bgcolor: "transparent", fontSize: "0.8rem", lineHeight: 1.5, whiteSpace: "pre" },
       }}
     >

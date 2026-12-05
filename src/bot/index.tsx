@@ -6,6 +6,7 @@ import { CacheProvider } from "@emotion/react";
 import { createRoot } from "react-dom/client";
 import Bot from "./Bot";
 import { installEmbedApi } from "./embed";
+import { quietViewTransitions } from "./viewTransitions";
 import type { BotAgentConfig, BotConfig } from "./types";
 
 declare global {
@@ -15,6 +16,9 @@ declare global {
     reinventwpBotAgent?: BotAgentConfig;
   }
 }
+
+// First, before the page is revealed if it still can be (run 3: wp-admin's page transition after the hub's navigation).
+quietViewTransitions(window);
 
 const config = window.reinventwpBot;
 const agent = window.reinventwpBotAgent;

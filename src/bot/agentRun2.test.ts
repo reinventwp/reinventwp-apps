@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { APP_PICKER, askedElsewhere, FIRST_MATCHES, firstTools, MAX_TOOLS, matchingTools, pluginSwitches, REST_TOOL, restLine, runAgentLoop, screenApp, settleOptionalSteps, stepLine, turnOnGroup } from "./agent";
+import { APP_PICKER, askedElsewhere, mergeRepeats, FIRST_MATCHES, firstTools, MAX_TOOLS, matchingTools, pluginSwitches, REST_TOOL, restLine, runAgentLoop, screenApp, settleOptionalSteps, stepLine, turnOnGroup } from "./agent";
 import { pageLabel } from "./pageContext";
 import type { AgentTool, AgentToolCall } from "./types";
 
@@ -27,6 +27,42 @@ describe("REST API steps in words", () => {
     expect(stepLine(rest("POST", "/wp/v2/tags", null, { error: "Not allowed." }), REST).status).toBe("failed");
     expect(restLine({ id: "x", name: "reinvent-media-cleanup/scan", input: {}, result: null })).toBeNull();
   });
+
+  it("lets a Reinvent plugin's tools win, with its last result (C25, run 3)", () => {
+    const tool = (name: string, label: string, description: string, off = false): AgentTool => ({ name, label, description, input_schema: null, readonly: true, destructive: false, ...(off && { off: true }) });
+    const tools = [
+      tool("wordpress/wp-audit-media", "Check images in the media library", 'For questions like "which images aren\'t used?": a quick check of every image.'),
+      tool("reinvent-media-cleanup/get-status", "Check Media Cleanup status", "Shows when the last scan finished and how many unused files it found.", true),
+      tool("reinvent-media-cleanup/list-unused", "List unused files", "Lists the unused images and files found by the last finished scan.", true),
+    ];
+    const names = matchingTools(tools, "which images are not used anywhere?").map((item) => item.name);
+    expect(names.slice(0, 2)).toEqual(["reinvent-media-cleanup/get-status", "reinvent-media-cleanup/list-unused"]);
+    expect(names).toContain("wordpress/wp-audit-media");
+  });
+
+  it("shows the same read once with its count (C27, run 3)", () => {
+    const view = (id: string, text: string, extra = {}) => ({ id, name: "wordpress/read-api-function", text, status: "done" as const, ...extra });
+    const merged = mergeRepeats([view("a", "Read 9 media items"), view("b", "Read 9 media items"), view("c", "Read 9 media items"), view("d", "Read 2 posts")]);
+    expect(merged.map((item) => item.text)).toEqual(["Read 9 media items (3 calls)", "Read 2 posts"]);
+    // Changes keep a line each (each has its own Undo).
+    expect(mergeRepeats([view("a", "Changed the post", { undoUrl: "/u" }), view("b", "Changed the post", { undoUrl: "/u" })])).toHaveLength(2);
+  });
+
+  it("never claims a change that didn't happen (D32, run 3)", () => {
+    // Get function details only reads how a route works: its POST /wp/v2/users created nothing.
+    const details = { id: "d", name: "wordpress/get-function-details", input: { route: "/wp/v2/users", method: "POST" }, result: { route: "/wp/v2/users", methods: ["POST"], args: {} } };
+    expect(restLine(details)?.done).toBe("Looked up how to create a user");
+    expect(stepLine(details).text).toBe("Looked up how to create a user");
+    // Another tool that happens to take a route isn't read as a REST call.
+    expect(restLine({ id: "o", name: "other-plugin/route-info", input: { route: "/wp/v2/users", method: "POST" }, result: null })).toBeNull();
+    // A REST error passed on as the result is a failure, not "Deleted the tag" (and no Undo).
+    const missing = rest("DELETE", "/wp/v2/tags/5", { code: "rest_no_route", message: "No route was found.", data: { status: 404 } }, { undo: "/usage" });
+    const view = stepLine(missing, REST);
+    expect(view.status).toBe("failed");
+    expect(view.undoUrl).toBeUndefined();
+    const auto = rest("POST", "/wp/v2/posts/9", { code: "rest_post_invalid_id", message: "Invalid post ID.", data: { status: 404 } }, { auto: { text: "Changed the post: X", url: "/usage" } });
+    expect(stepLine(auto, REST).status).toBe("failed");
+  });
 });
 
 describe("One Turn it on card per plugin", () => {
@@ -40,7 +76,8 @@ describe("One Turn it on card per plugin", () => {
   it("names the plugin's other switched-off tools sent with the question", () => {
     expect(turnOnGroup(SIZE, [SIZE, TABLES, ON], [SIZE, TABLES, ON], []).map((item) => item.label)).toEqual(["Get database size", "List tables"]);
     const SET = { ...tool("reinvent-database-cleaner/set-settings", "Set settings"), readonly: false };
-    expect(turnOnGroup(SIZE, [SET, SIZE, TABLES], [SET, SIZE, TABLES], []).map((item) => item.label)).toEqual(["Get database size", "List tables", "Set settings"]);
+    // A read's card never switches on a change too (run 4, cases 45, 48, 50).
+    expect(turnOnGroup(SIZE, [SET, SIZE, TABLES], [SET, SIZE, TABLES], []).map((item) => item.label)).toEqual(["Get database size", "List tables"]);
     // WordPress' own tools join only when called in the same step.
     expect(turnOnGroup(ENV, [ENV, DB], [ENV, DB], []).map((item) => item.label)).toEqual(["Get Environment Info"]);
     expect(turnOnGroup(ENV, [ENV, DB], [ENV, DB], [{ id: "c2", name: DB.name, input: {} }]).map((item) => item.label)).toEqual(["Get Environment Info", "List Database Tables"]);

@@ -149,6 +149,20 @@ describe("question body", () => {
     expect(body.agent).toEqual({ tools: [byName("get-status")], steps });
   });
 
+  it("asks for image tools from wp-admin only, with the retouch pictures as data (CHATBOT:IMAGE_TOOLS)", () => {
+    const retouch = [
+      { id: 812, url: "http://localhost:8000/wp-content/uploads/bread.jpg", title: "Bread", data: "data:image/jpeg;base64,/9j/" },
+      { id: 0, url: "https://cdn.test/x.png", title: "x.png", data: "data:image/webp;base64,UklG" },
+    ];
+    const body = questionBody({ ...base, imageTools: true, retouch });
+    expect(body).toMatchObject({ image_tools: true });
+    expect(body.retouch_images).toEqual([retouch[0], { url: "https://cdn.test/x.png", title: "x.png", data: "data:image/webp;base64,UklG" }]);
+    expect(questionBody({ ...base, imageTools: true })).not.toHaveProperty("retouch_images");
+    expect(questionBody({ ...base, retouch })).not.toHaveProperty("image_tools");
+    expect(questionBody({ ...base, surface: "website", page: "/", imageTools: true, retouch })).not.toHaveProperty("image_tools");
+    expect(questionBody({ ...base, surface: "website", page: "/", imageTools: true, retouch })).not.toHaveProperty("retouch_images");
+  });
+
   it("sends the visitor's session only from reinventwp.com", () => {
     const session = { id: "s_7Hk29xQm4pLz", chat: "c_x81kPq2m", visitor: { lang: "id-ID", firstPage: "/lightbox", referrer: "", utm: {} } };
     expect(questionBody({ ...base, surface: "website", page: "/lightbox", session })).toMatchObject({ surface: "website", page: "/lightbox", session });

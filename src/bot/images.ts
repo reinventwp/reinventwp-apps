@@ -12,6 +12,8 @@ export interface PreparedImage {
   data: string;
   /** Small JPEG data URL shown in the chat (and kept in sessionStorage). */
   preview: string;
+  /** Picked from the Media Library (the attach menu): a retouch question sends this attachment to retouch. */
+  library?: { id: number; url: string; title: string };
 }
 
 /** The shrunk image as a data URL, for viewing it full size. */
@@ -67,6 +69,29 @@ export async function prepareImage(file: Blob): Promise<PreparedImage> {
     if (!blob || blob.size > MAX_BYTES) throw new Error("too large");
     const preview = draw(bitmap, THUMB_EDGE).toDataURL("image/jpeg", 0.7);
     return { media_type: blob.type === "image/webp" ? "image/webp" : "image/jpeg", data: await toBase64(blob), preview };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * One of the post's images, shrunk to be retouched (CHATBOT:IMAGE_TOOLS): long edge at most `edge` (2048), JPEG
+ * (WebP where the browser makes it) at lowering quality until it's under `maxBytes`. Null when it can't be made small
+ * enough or isn't an image. A PNG with transparency gets a white background, as screenshots do.
+ */
+export async function shrinkForRetouch(file: Blob, edge: number, maxBytes: number): Promise<{ data: string; bytes: number } | null> {
+  if (!file.type.startsWith("image/")) return null;
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    for (const side of [edge, Math.round(edge * 0.75)]) {
+      const canvas = draw(bitmap, side);
+      for (const quality of [0.9, 0.8, 0.7]) {
+        let blob = await toBlob(canvas, "image/webp", quality);
+        if (!blob || blob.type !== "image/webp") blob = await toBlob(canvas, "image/jpeg", quality);
+        if (blob && blob.size <= maxBytes) return { data: `data:${blob.type};base64,${await toBase64(blob)}`, bytes: blob.size };
+      }
+    }
+    return null;
   } finally {
     bitmap.close();
   }
