@@ -690,23 +690,75 @@ export function menuNameOf(doc: Document, url: URL): string {
   return `${url.pathname}${url.search}`;
 }
 
-/** Fields of the main area whose value differs from the page as it loaded (plain forms; React keeps both in step). */
-export function formsDirty(doc: Document, skip?: Element | null): boolean {
-  const main = doc.querySelector("#wpbody-content");
-  if (!main) return false;
-  for (const element of Array.from(main.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select"))) {
-    if (skip?.contains(element)) continue;
-    if (element instanceof HTMLSelectElement) {
-      if (Array.from(element.options).some((option) => option.selected !== option.defaultSelected)) return true;
-      continue;
-    }
-    const type = (element as HTMLInputElement).type;
-    if (["hidden", "file", "submit", "button", "reset", "image"].includes(type)) continue;
-    if (type === "checkbox" || type === "radio") {
-      if ((element as HTMLInputElement).checked !== (element as HTMLInputElement).defaultChecked) return true;
-    } else if (element.value !== element.defaultValue) return true;
+/** Field types that hold nothing the admin typed. */
+const NOT_TYPED = ["hidden", "file", "submit", "button", "reset", "image"];
+/** WordPress' hidden form templates (Quick Edit, Bulk Edit) and anything marked hidden: never the admin's edits. */
+const TEMPLATES = "#inlineedit, #bulk-edit, template, [hidden], [aria-hidden='true']";
+
+type Field = HTMLInputElement & HTMLSelectElement & HTMLTextAreaElement;
+
+/** A field's state now: a select's chosen options, a box's tick, else its text. Null for fields the admin can't type in. */
+function fieldNow(element: Element): string | null {
+  const field = element as Field;
+  if (tagOf(element) === "select") return Array.from(field.options ?? [], (option) => (option.selected ? "1" : "0")).join("");
+  const type = typeOf(element);
+  if (NOT_TYPED.includes(type)) return null;
+  if (type === "checkbox" || type === "radio") return field.checked ? "1" : "0";
+  return String(field.value ?? "");
+}
+
+/**
+ * A field's state as its HTML wrote it. A select with no option marked `selected` shows its first one (run 4,
+ * operator: edit.php's bulk-action and filter selects read as changed, so "bring me there" asked about unsaved changes).
+ */
+function fieldDefault(element: Element): string | null {
+  const field = element as Field;
+  if (tagOf(element) === "select") {
+    const options = Array.from(field.options ?? []);
+    const marked = options.map((option) => option.defaultSelected);
+    if (!field.multiple && !marked.some(Boolean) && options.length) marked[0] = true;
+    return marked.map((on) => (on ? "1" : "0")).join("");
   }
-  return false;
+  const type = typeOf(element);
+  if (NOT_TYPED.includes(type)) return null;
+  if (type === "checkbox" || type === "radio") return field.defaultChecked ? "1" : "0";
+  return String(field.defaultValue ?? "");
+}
+
+/** Fields the admin can change: shown, enabled, not read-only, outside the assistant and WordPress' templates. */
+function userFields(doc: Document, skip?: Element | null): Element[] {
+  const main = doc.querySelector("#wpbody-content");
+  if (!main) return [];
+  return Array.from(main.querySelectorAll("input, textarea, select")).filter((element) => {
+    const field = element as Field;
+    if (skip?.contains(element) || field.disabled || field.readOnly || element.closest?.(TEMPLATES)) return false;
+    // Hidden by CSS (display: none up the tree): no boxes to draw.
+    return typeof element.getClientRects !== "function" || element.getClientRects().length > 0;
+  });
+}
+
+/** Each field's state when the page finished loading, after WordPress' own scripts filled them (rememberForms). */
+let loaded = new WeakMap<Element, string>();
+
+/** Takes the page's field states as the "saved" ones; fields added later are compared with their HTML. */
+export function rememberForms(doc: Document, skip?: Element | null): void {
+  loaded = new WeakMap();
+  const main = doc.querySelector("#wpbody-content");
+  for (const element of Array.from(main?.querySelectorAll("input, textarea, select") ?? [])) {
+    if (skip?.contains(element)) continue;
+    const now = fieldNow(element);
+    if (now !== null) loaded.set(element, now);
+  }
+}
+
+/** Fields of the main area the admin changed since the page loaded (plain forms; React keeps both in step). */
+export function formsDirty(doc: Document, skip?: Element | null): boolean {
+  return userFields(doc, skip).some((element) => {
+    const now = fieldNow(element);
+    if (now === null) return false;
+    const was = loaded.has(element) ? loaded.get(element) : fieldDefault(element);
+    return now !== was;
+  });
 }
 
 /** What `runPageAction` needs from the hub and the page (useAssistant gives the real ones). */

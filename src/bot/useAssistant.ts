@@ -46,6 +46,7 @@ import {
   answerLine,
   finishedLine,
   formsDirty,
+  rememberForms,
   isPageAction,
   namedControl,
   menuNameOf,
@@ -388,6 +389,19 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
       // Private mode or full storage: the chat still works for this page view.
     }
   }, [messages]);
+
+  // The page's fields as WordPress' scripts left them when it finished loading: "unsaved" means changed since then
+  // (formsDirty; the operator's "bring me there" in Bypass asked about unsaved changes on an untouched Posts list).
+  useEffect(() => {
+    if (surface !== "wp-admin" || typeof window === "undefined") return undefined;
+    const take = () => window.setTimeout(() => rememberForms(document, document.getElementById("reinventwp-bot")), 0);
+    if (document.readyState === "complete") {
+      take();
+      return undefined;
+    }
+    window.addEventListener("load", take, { once: true });
+    return () => window.removeEventListener("load", take);
+  }, [surface]);
 
   // A page action that loaded this page (pageActions.ts): its step ends with what the new page says. The model isn't
   // called again by itself; the admin asks the next thing.

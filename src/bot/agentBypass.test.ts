@@ -11,10 +11,10 @@ describe("Bypass mode in the assistant", () => {
   });
 
   it("shows the Bypass card only while Full access is on", () => {
-    expect(modeOptions(readModeState({ mode: "manual", ready: true, note: "", bypass: false }))).toEqual(["manual", "auto"]);
-    expect(modeOptions(readModeState({ mode: "auto", ready: true, note: "", bypass: true }))).toEqual(["manual", "auto", "bypass"]);
+    expect(modeOptions(readModeState({ mode: "manual", ready: true, note: "", bypass: false }))).toEqual(["auto", "manual"]);
+    expect(modeOptions(readModeState({ mode: "auto", ready: true, note: "", bypass: true }))).toEqual(["auto", "manual", "bypass"]);
     // Still the stored choice (AI Agent turns it back to Manual when Full access goes off): the card stays, so it reads true.
-    expect(modeOptions(readModeState({ mode: "bypass", ready: false, note: "Bypass needs Full access.", bypass: false }))).toEqual(["manual", "auto", "bypass"]);
+    expect(modeOptions(readModeState({ mode: "bypass", ready: false, note: "Bypass needs Full access.", bypass: false }))).toEqual(["auto", "manual", "bypass"]);
     expect(modeOptions(null)).toEqual([]);
   });
 

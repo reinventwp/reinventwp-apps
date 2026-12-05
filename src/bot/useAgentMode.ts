@@ -42,9 +42,12 @@ export function readModeState(body: unknown): AgentModeState | null {
 }
 
 /** The cards the settings show: Bypass only while Full access is on (or while it is still the stored choice). */
+/** The menu's order (operator, 12-05): Auto, Manual, Bypass Permissions. */
+const MENU_ORDER: AgentMode[] = ["auto", "manual", "bypass"];
+
 export function modeOptions(state: AgentModeState | null): AgentMode[] {
   if (!state) return [];
-  return MODES.filter((mode) => mode !== "bypass" || state.bypass || state.mode === "bypass");
+  return MENU_ORDER.filter((mode) => mode !== "bypass" || state.bypass || state.mode === "bypass");
 }
 
 /** What `bot/mode` gets for a choice; null for Bypass without the confirm (nothing is sent). */

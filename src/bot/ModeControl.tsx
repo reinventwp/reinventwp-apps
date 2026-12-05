@@ -6,7 +6,8 @@ import strings from "../strings";
 import DialogBlur from "./DialogBlur";
 import { modeOptions, type AgentMode, type AgentModeSetting } from "./useAgentMode";
 
-const WARN_BG = "rgba(237, 108, 2, 0.08)";
+/** The not-ready note's plain background (operator, 12-05: "no need the warning color" anywhere in the control). */
+const NOTE_BG = "rgba(7, 21, 34, 0.05)";
 
 /** Auto or Bypass is chosen but can't work now (no Undo, no Full access): every change asks until then. */
 export function modeWaiting(mode: AgentModeSetting["state"]): boolean {
@@ -15,7 +16,8 @@ export function modeWaiting(mode: AgentModeSetting["state"]): boolean {
 
 /**
  * "Changes to your site" in the panel's footer, just before the usage ring (operator, 12-05): the current mode as a
- * small button that opens a compact menu with Manual, Auto and Bypass. Bypass shows only while Full access is on and
+ * small button that opens a compact menu with Auto, Manual and Bypass Permissions, all in the same plain colours
+ * (operator, 12-05). Bypass shows only while Full access is on and
  * is picked only through its confirm dialog (AI Agent refuses it without). Nothing shows until AI Agent answered.
  */
 export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
@@ -49,17 +51,15 @@ export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
             gap: 0.25,
             borderRadius: "8px",
             fontSize: "0.75rem",
-            fontWeight: bypass ? 600 : 500,
+            fontWeight: 500,
             lineHeight: 1,
             whiteSpace: "nowrap",
-            color: bypass ? "warning.dark" : "text.secondary",
-            border: "1px solid",
-            borderColor: bypass ? "rgba(237, 108, 2, 0.5)" : "transparent",
-            bgcolor: bypass ? WARN_BG : "transparent",
-            "&:hover, &:focus-visible": { bgcolor: bypass ? "rgba(237, 108, 2, 0.14)" : "rgba(7, 21, 34, 0.06)" },
+            color: "text.secondary",
+            bgcolor: "transparent",
+            "&:hover, &:focus-visible": { bgcolor: "rgba(7, 21, 34, 0.06)" },
           }}
         >
-          {waiting && <Box component="span" aria-hidden sx={{ width: 6, height: 6, mr: 0.5, borderRadius: "50%", bgcolor: "warning.main", flexShrink: 0 }} />}
+          {waiting && <Box component="span" aria-hidden sx={{ width: 6, height: 6, mr: 0.5, borderRadius: "50%", bgcolor: "text.disabled", flexShrink: 0 }} />}
           {current}
           <UnfoldMoreRoundedIcon aria-hidden sx={{ fontSize: 14, opacity: 0.7 }} />
         </ButtonBase>
@@ -96,7 +96,7 @@ export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
             >
               <Box sx={{ width: 18, flexShrink: 0, pt: "1px" }}>{selected && <CheckRoundedIcon sx={{ fontSize: 18, color: "primary.main" }} />}</Box>
               <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: option === "bypass" ? "warning.dark" : "text.primary" }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
                   {strings.ask_mode_options[option].label}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" component="p" sx={{ lineHeight: 1.45 }}>
@@ -111,15 +111,11 @@ export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
             variant="caption"
             component="li"
             role="presentation"
-            sx={{ display: "block", mx: 0.75, mt: 0.75, mb: 0.5, px: 1.25, py: 1, borderRadius: "10px", lineHeight: 1.5, ...(mode.error ? { color: "error.main" } : { bgcolor: WARN_BG, color: "warning.dark" }) }}
+            sx={{ display: "block", mx: 0.75, mt: 0.75, mb: 0.5, px: 1.25, py: 1, borderRadius: "10px", lineHeight: 1.5, ...(mode.error ? { color: "error.main" } : { bgcolor: NOTE_BG, color: "text.secondary" }) }}
           >
             {mode.error ? strings.ask_mode_error : state.note}
           </Typography>
-        ) : (
-          <Typography variant="caption" color="text.secondary" component="li" role="presentation" sx={{ display: "block", px: 1.25, pt: 0.5 }}>
-            {strings.ask_mode_saved}
-          </Typography>
-        )}
+        ) : null}
       </Menu>
       <DialogBlur title={strings.ask_mode_bypass_confirm_title} open={confirmBypass} onClose={() => setConfirmBypass(false)} closeLabel={strings.ask_dialog_close} maxWidth="xs">
         <Typography variant="body2" color="text.secondary" component="p">
@@ -129,14 +125,13 @@ export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
         <Typography variant="body2" component="p" sx={{ mt: 1.5, fontWeight: 600 }}>
           {strings.ask_mode_bypass_still_asks}
         </Typography>
-        <Typography variant="caption" component="p" sx={{ mt: 1.5, px: 1.25, py: 1, borderRadius: "10px", bgcolor: WARN_BG, color: "warning.dark", lineHeight: 1.5 }}>
+        <Typography variant="caption" component="p" sx={{ mt: 1.5, px: 1.25, py: 1, borderRadius: "10px", bgcolor: NOTE_BG, color: "text.secondary", lineHeight: 1.5 }}>
           {strings.ask_mode_bypass_trust}
         </Typography>
         <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2.5 }}>
           <Button onClick={() => setConfirmBypass(false)}>{strings.ask_cancel}</Button>
           <Button
             variant="contained"
-            color="warning"
             disableElevation
             onClick={() => {
               setConfirmBypass(false);

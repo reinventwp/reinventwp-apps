@@ -33,4 +33,13 @@ describe("ModeControl: the mode in the panel footer", () => {
     const dialog = readFileSync(new URL("./SettingsDialog.tsx", import.meta.url), "utf8");
     expect(dialog).not.toContain("ask_mode");
   });
+
+  it("operator, 12-05: Auto, Manual, Bypass Permissions, all in plain colours", () => {
+    expect(strings.ask_mode_options.bypass.label).toBe("Bypass Permissions");
+    expect(strings.ask_mode_bypass_confirm_title).toBe("Turn on Bypass Permissions?");
+    const markup = renderToStaticMarkup(<ModeControl mode={setting({ mode: "bypass", ready: false, note: "Needs Full access.", bypass: true })} />);
+    expect(markup.replace(/<[^>]+>/g, " ")).toContain("Bypass Permissions");
+    const source = readFileSync(new URL("./ModeControl.tsx", import.meta.url), "utf8");
+    expect(source).not.toMatch(/"warning\.|color="warning"|237, 108, 2/);
+  });
 });
