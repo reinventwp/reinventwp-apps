@@ -1,8 +1,28 @@
 import ChatRoundedIcon from "@mui/icons-material/ChatRounded";
 import OpenInFullRoundedIcon from "@mui/icons-material/OpenInFullRounded";
-import { Box, ButtonBase, IconButton, Tooltip } from "@mui/material";
+import { Box, ButtonBase, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { NEUTRAL_BORDER } from "../theme";
 import { useDragOffset } from "./dragOffset";
+import FluidGradientOrb from "./fluidGradient/orb/FluidGradientOrb";
+import { createStaticGradientBackground } from "./fluidGradient/core/staticVisual";
+import fluidPalette from "./fluidGradient/palette";
+
+/** The chat button's moving orb (copied from Natural TTS's FluidGradient, operator 12-05): the TTS fallback colours. */
+const ORB = {
+  colorPack: fluidPalette.palette.fallback,
+  colorIntensity: 1,
+  movementSpeed: 1.2,
+  noiseIntensity: 0,
+  noiseSize: 24,
+  surfaceOpacity: 0.02,
+  butterflyEffect: 2,
+  forceDistance: 30,
+  forcePhysics: "blow" as const,
+};
+
+/** Phones, touch screens and reduced motion get the same colours as a still CSS gradient: no animation running there. */
+const STILL_ORB = "(hover: none), (max-width: 782px), (prefers-reduced-motion: reduce)";
+const STILL_BACKGROUND = createStaticGradientBackground("chat", ORB.colorPack);
 
 interface ChatLauncherProps {
   /** Bottom corner the button sits in. */
@@ -23,6 +43,7 @@ interface ChatLauncherProps {
 export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRestore, launcherRef }: ChatLauncherProps) {
   const tooltip = side === "left" ? "right" : "left";
   const { dragging, transform, handlers } = useDragOffset(`reinventwp-assistant-${side}-offset`, launcherRef);
+  const still = useMediaQuery(STILL_ORB, { noSsr: true });
   return (
     <Box
       {...handlers}
@@ -48,14 +69,21 @@ export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRest
           sx={{
             width: 52,
             height: 52,
+            position: "relative",
+            overflow: "hidden",
             borderRadius: "50%",
-            bgcolor: "primary.main",
             color: "#FFFFFF",
             boxShadow: "0 8px 24px rgba(7, 21, 34, 0.18)",
-            "&:hover, &:focus-visible": { bgcolor: "primary.dark" },
+            transition: "transform 0.15s ease, box-shadow 0.15s ease",
+            "&:hover, &:focus-visible": { transform: "scale(1.06)", boxShadow: "0 10px 28px rgba(128, 69, 236, 0.32)" },
           }}
         >
-          <ChatRoundedIcon />
+          {still ? (
+            <Box aria-hidden sx={{ position: "absolute", inset: 0, bgcolor: ORB.colorPack.background, backgroundImage: STILL_BACKGROUND, pointerEvents: "none" }} />
+          ) : (
+            <FluidGradientOrb {...ORB} size={52} aria-hidden sx={{ position: "absolute", inset: 0, width: 52, height: 52, pointerEvents: "none" }} />
+          )}
+          <ChatRoundedIcon sx={{ position: "relative", filter: "drop-shadow(0 1px 2px rgba(7, 21, 34, 0.35))" }} />
         </ButtonBase>
       </Tooltip>
       {onRestore && (
