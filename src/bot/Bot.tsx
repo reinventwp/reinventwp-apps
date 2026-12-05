@@ -18,7 +18,7 @@ import useApps from "./useApps";
 import useAssistant from "./useAssistant";
 import useAvailability from "./useAvailability";
 import useStoredFlag, { OPEN_KEY } from "./storedFlag";
-import { TIMINGS_KEY } from "./timings";
+import { isDevSite, TIMINGS_KEY } from "./timings";
 import usePlacement, { useBesideWidth, usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
 import { useAnchor, useShift } from "./useShift";
@@ -40,7 +40,10 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const besideWidth = useBesideWidth();
   const [resizingBeside, setResizingBeside] = useState(false);
   // Debug: a timing line under each answer (SettingsDialog's "Show timings"), kept in this browser.
-  const [showTimings, setShowTimings] = useStoredFlag(TIMINGS_KEY);
+  // Offered on development sites only (localhost and the like); customers never see it, even if the flag was stored.
+  const devSite = isDevSite();
+  const [storedTimings, setShowTimings] = useStoredFlag(TIMINGS_KEY);
+  const showTimings = devSite && storedTimings;
   // A host page (AI Agent's admin) can draw the chat inside its own layout; see embed.ts.
   const host = useSyncExternalStore(embedStore.subscribe, embedStore.host, () => null);
   const hosted = useSyncExternalStore(embedStore.subscribe, embedStore.hosted, () => false);
@@ -101,7 +104,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
         placement={placement}
         onPlacementChange={setPlacement}
         showTimings={showTimings}
-        onShowTimingsChange={setShowTimings}
+        onShowTimingsChange={devSite ? setShowTimings : undefined}
       />
       {config.surface === "wp-admin" && <StaleSaveDialog />}
     </>

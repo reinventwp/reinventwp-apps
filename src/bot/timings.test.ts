@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readTiming, timingLine } from "./timings";
+import { isDevSite, readTiming, timingLine } from "./timings";
 
 const round = (total: number, ttft: number, input: number, cached: number, output: number, docs = 0) => ({
   total_ms: total,
@@ -61,5 +61,12 @@ describe("timingLine", () => {
     expect(timingLine({ seconds: 10, rounds })).toBe("10.0 s · 2 rounds: 4.4 s, 5.2 s · first token 2.3 s, 1.5 s · first text 4.8 s · 30.2k in (29.9k cached) · 210 out · site and network 0.4 s");
     // A null first_text_ms (a tool round) is left out.
     expect(readTiming({ ...tool, model_calls: [{ ...tool.model_calls[0], first_text_ms: null }] })?.model_calls[0]).not.toHaveProperty("first_text_ms");
+  });
+});
+
+describe("isDevSite", () => {
+  it("is true only on development hosts", () => {
+    for (const host of ["localhost", "127.0.0.1", "[::1]", "shop.localhost", "mysite.local", "demo.test"]) expect(isDevSite(host)).toBe(true);
+    for (const host of ["example.com", "blog.reinventwp.com", "localhost.example.com", "testing.org", ""]) expect(isDevSite(host)).toBe(false);
   });
 });

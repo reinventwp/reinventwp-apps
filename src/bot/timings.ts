@@ -1,6 +1,15 @@
 /** The "Show timings" debug setting (SettingsDialog), kept in this browser. */
 export const TIMINGS_KEY = "reinventwp-assistant-timings";
 
+/**
+ * Whether this page runs on a development site (localhost, 127.0.0.1, ::1, *.localhost, *.local, *.test): only there
+ * the "Show timings" debug setting is offered and its line shown; customers' sites never see it (operator, 12-05).
+ */
+export function isDevSite(hostname: string = typeof window === "undefined" ? "" : window.location.hostname): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || /\.(localhost|local|test)$/.test(host);
+}
+
 /** One model call inside a Services request (done.timing.model_calls). */
 export interface ModelCallTiming {
   model: string;

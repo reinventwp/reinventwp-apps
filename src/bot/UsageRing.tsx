@@ -31,23 +31,31 @@ function Ring({ share }: { share: number }) {
   );
 }
 
-/** One window in the popup: "Hourly limit · Resets 21:00 · 9%" over its bar. */
-function WindowRow({ label, window }: { label: string; window: UsageWindow }) {
+/**
+ * One window in the popup, in two lines so nothing is squeezed in the narrow panel: its name and how much is used
+ * ("9%", or "2 / 30" for images) over its bar, then when it starts again.
+ */
+function WindowRow({ label, window, amount }: { label: string; window: UsageWindow; amount?: string }) {
   const share = shareOf(window);
   const resets = resetLabel(window.resets_at);
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={2}>
-        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
+        <Typography variant="body2" noWrap sx={{ fontWeight: 500, minWidth: 0 }}>
           {label}
         </Typography>
-        <Typography variant="caption" color="text.secondary" noWrap>
-          {[resets && strings.ask_usage_resets.replace("%s", resets), percent(window)].filter(Boolean).join("  ")}
+        <Typography variant="body2" sx={{ fontWeight: 600, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+          {amount ?? percent(window)}
         </Typography>
       </Stack>
       <Box sx={{ mt: 0.75, height: 4, borderRadius: 2, bgcolor: TRACK, overflow: "hidden" }}>
         <Box sx={{ height: "100%", width: `${share * 100}%`, minWidth: share > 0 ? 3 : 0, borderRadius: 2, bgcolor: COLOR[level(share)] }} />
       </Box>
+      {resets && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+          {strings.ask_usage_resets.replace("%s", resets)}
+        </Typography>
+      )}
     </Box>
   );
 }
@@ -125,7 +133,7 @@ export default function UsageRing({ usage, apps, paid = false }: { usage: Assist
           </Typography>
           <WindowRow label={strings.ask_usage_hour} window={usage.hour} />
           <WindowRow label={strings.ask_usage_month} window={usage.month} />
-          {usage.images && <WindowRow label={`${strings.ask_usage_images} · ${usage.images.used} / ${usage.images.limit}`} window={usage.images} />}
+          {usage.images && <WindowRow label={strings.ask_usage_images} window={usage.images} amount={`${usage.images.used} / ${usage.images.limit}`} />}
           {usage.plan === "free" && <FreeSteps apps={apps} paid={paid} />}
         </Stack>
       </Popover>

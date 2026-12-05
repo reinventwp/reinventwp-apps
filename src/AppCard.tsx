@@ -16,17 +16,20 @@ interface AppCardProps {
 }
 
 /**
- * The two flagship cards stand out from the rest (operator, 12-05): Text to Speech sits on the fluid gradient (a soft
- * wash, so the text stays readable) and AI Agent on its welcome scene (lights, sparks, DNA).
+ * The two flagship cards stand out from the rest (operator, 12-05): Text to Speech sits on the fluid gradient (clear,
+ * with a light veil only, operator 12-05) and AI Agent on its welcome scene (lights, sparks, DNA).
  */
 const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
   "natural-text-to-speech": () => (
-    <FluidFill fluid={{ surfaceOpacity: 0.62, movementSpeed: 0.8 }} sx={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none" }}>
+    <FluidFill fluid={{ surfaceOpacity: 0.12, movementSpeed: 0.8 }} sx={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none" }}>
       {null}
     </FluidFill>
   ),
   "ai-agent": () => <SoulBackdrop />,
 };
+
+/** Cards whose background is strong colour: their grey text goes near-black so it stays readable on it. */
+const ON_COLOUR = new Set(["natural-text-to-speech"]);
 
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
 export default function AppCard({ app }: AppCardProps) {
@@ -51,6 +54,7 @@ export default function AppCard({ app }: AppCardProps) {
 
   const Story = appStories[app.slug];
   const Background = CARD_BACKGROUND[app.slug];
+  const quietText = ON_COLOUR.has(app.slug) ? "#1E293B" : "text.secondary";
 
   return (
     <Box
@@ -101,7 +105,7 @@ export default function AppCard({ app }: AppCardProps) {
         {app.category && <Chip label={app.category} size="small" variant="outlined" sx={{ mt: 0.75 }} />}
       </Box>
 
-      <Typography data-card-content variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+      <Typography data-card-content variant="body2" sx={{ flexGrow: 1, color: quietText }}>
         {app.description}
       </Typography>
 
@@ -145,7 +149,7 @@ export default function AppCard({ app }: AppCardProps) {
               href={app.deactivate_url}
               onClick={runSwitch("deactivate", app.deactivate_url)}
               disabled={busy !== null}
-              sx={{ color: "text.secondary", ml: "auto", "&:hover": { color: "text.primary" } }}
+              sx={{ color: quietText, ml: "auto", "&:hover": { color: "text.primary" } }}
             >
               {busy === "deactivate" ? strings.deactivating : strings.deactivate}
             </Button>
