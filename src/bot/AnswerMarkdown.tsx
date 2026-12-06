@@ -1,8 +1,10 @@
-import { Box } from "@mui/material";
+import { Box, Link } from "@mui/material";
 import { Children, isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import CodeBlock from "./CodeBlock";
+import hubApps from "../apps";
+import { LINK_SX } from "./linkStyle";
 
 /** A cell's text, for telling short values ("4.1 MB", "wp_options") from sentences. */
 export function cellText(children: ReactNode): string {
@@ -15,12 +17,41 @@ export function cellText(children: ReactNode): string {
 export const SHORT_CELL = 24;
 const cellClass = (children: ReactNode) => (cellText(children).trim().length <= SHORT_CELL ? "rwpbot-cell-short" : undefined);
 
+/** Our own sites: the only places an answer may link to (an offer's page, a guide on the blog). */
+const OWN_HOSTS = ["reinventwp.com", "www.reinventwp.com", "blog.reinventwp.com"];
+
 /**
- * Links and images from the model render as plain text: the model never writes links, the
- * sources under the answer are the only links. Raw HTML stays escaped (react-markdown's default).
+ * The link an answer may show: an https address on our own sites, else "" (shown as plain text). A link the model was
+ * tricked into writing to any other site never becomes clickable.
+ *
+ * @example
+ * ownSiteHref("https://reinventwp.com/text-to-speech?coupon=DEC2026#pricing"); // the same address
+ * ownSiteHref("https://example.com/login"); // ""
  */
-const components: Components = {
-  a: ({ children }) => <>{children}</>,
+export function ownSiteHref(href: unknown): string {
+  if (typeof href !== "string") return "";
+  try {
+    const url = new URL(href);
+    return url.protocol === "https:" && OWN_HOSTS.includes(url.hostname) ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Links to our own sites open in a new tab (with the hub's tracking tags in wp-admin); any other link and every image
+ * from the model render as plain text. Raw HTML stays escaped (react-markdown's default).
+ */
+const componentsFor = (wpAdmin: boolean): Components => ({
+  a: ({ children, href }) => {
+    const own = ownSiteHref(href);
+    if (!own) return <>{children}</>;
+    return (
+      <Link href={wpAdmin ? hubApps.siteLink(own, "assistant", "answer_link") : own} target="_blank" rel="noopener noreferrer" underline="always" sx={LINK_SX}>
+        {children}
+      </Link>
+    );
+  },
   img: ({ alt }) => <>{alt}</>,
   // Code blocks get a copy button.
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
@@ -35,10 +66,12 @@ const components: Components = {
       <table>{children}</table>
     </Box>
   ),
-};
+});
+
+const answerComponents = { admin: componentsFor(true), other: componentsFor(false) };
 
 /** An assistant answer written in Markdown: paragraphs, lists, bold, inline code, code blocks and tables. */
-export default function AnswerMarkdown({ text }: { text: string }) {
+export default function AnswerMarkdown({ text, wpAdmin = false }: { text: string; wpAdmin?: boolean }) {
   return (
     <Box
       sx={{
@@ -82,12 +115,15 @@ export default function AnswerMarkdown({ text }: { text: string }) {
         "& td.rwpbot-cell-short": { whiteSpace: "nowrap" },
         "& td:not(.rwpbot-cell-short)": { minWidth: "11em" },
         "& tbody tr:last-of-type td": { borderBottom: 0 },
+        // The row under the pointer gets a soft tint, so a price row is easy to follow across the columns.
+        "& tbody tr": { transition: "background-color 120ms ease" },
+        "& tbody tr:hover": { bgcolor: "rgba(7, 21, 34, 0.035)" },
         "& td:not(:first-of-type), & th:not(:first-of-type)": { textAlign: "right" },
         "& td:not(:first-of-type):not(.rwpbot-cell-short)": { textAlign: "left" },
         "& pre code": { p: 0, bgcolor: "transparent", fontSize: "0.8rem", lineHeight: 1.5, whiteSpace: "pre" },
       }}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={wpAdmin ? answerComponents.admin : answerComponents.other}>
         {text}
       </ReactMarkdown>
     </Box>

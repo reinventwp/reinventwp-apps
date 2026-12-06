@@ -269,7 +269,7 @@ function Sources({ sources, label, wpAdmin }: { sources: AssistantSource[]; labe
         aria-expanded={open}
         sx={{ gap: 0.5, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "text.secondary", "&:hover, &:focus-visible": { color: "text.primary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
       >
-        <Typography variant="caption" sx={{ fontWeight: 600 }}>
+        <Typography variant="caption" sx={{ fontSize: "0.8rem" }}>
           {label}
         </Typography>
         <KeyboardArrowDownRoundedIcon sx={{ fontSize: 18, transition: "transform 150ms ease", transform: open ? "rotate(180deg)" : "none" }} />
@@ -433,7 +433,7 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
           {message.content}
         </Typography>
       ) : (
-        message.content && <AnswerMarkdown text={message.content} />
+        message.content && <AnswerMarkdown text={message.content} wpAdmin={config.surface === "wp-admin"} />
       )}
       {message.madeImages?.map((image) =>
         image.lost ? (
@@ -946,7 +946,7 @@ export default function AssistantPanel({
           // The answer as Services writes it; the finished answer replaces it. A picture being made or retouched after
           // a first sentence still says so under it (run 3, cases 56/58: the text hid "Making the image…").
           <>
-            <AnswerMarkdown text={live.text} />
+            <AnswerMarkdown text={live.text} wpAdmin={surface === "wp-admin"} />
             {live.stage && WORKING_STAGES.includes(live.stage) && <ThinkingIndicator key={`live-${live.stage}`} steps={[stageText(live.stage, live.retouching)]} />}
           </>
         ) : (
