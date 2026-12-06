@@ -26,6 +26,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import MediaPicker from "./MediaPicker";
+import { suggestionIcon } from "./suggestionIcon";
 import { restGetter, type LibraryImage } from "./siteImages";
 import hubApps from "../apps";
 import strings, { SOUL_PHRASES } from "../strings";
@@ -192,9 +193,12 @@ function SuggestionCard({ suggestion, apps }: { suggestion: AssistantSuggestion;
       : app
         ? hubApps.action(app)
         : null;
+  // Task #1245: the plugin's icon left of the name; none (or a broken image) leaves the card as it was.
+  const [iconFailed, setIconFailed] = useState(false);
+  const icon = iconFailed ? "" : suggestionIcon(suggestion.icon);
 
-  return (
-    <Box sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+  const heading = (
+    <>
       <Typography variant="subtitle2" component="p">
         {app?.name ?? suggestion.title}
       </Typography>
@@ -202,6 +206,28 @@ function SuggestionCard({ suggestion, apps }: { suggestion: AssistantSuggestion;
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, fontSize: "0.9rem" }}>
           {suggestion.reason}
         </Typography>
+      )}
+    </>
+  );
+
+  return (
+    <Box sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+      {icon ? (
+        <Stack direction="row" spacing={1.25} alignItems="flex-start">
+          <Box
+            component="img"
+            src={icon}
+            alt=""
+            width={40}
+            height={40}
+            loading="lazy"
+            onError={() => setIconFailed(true)}
+            sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: "10px", objectFit: "cover", display: "block" }}
+          />
+          <Box sx={{ minWidth: 0 }}>{heading}</Box>
+        </Stack>
+      ) : (
+        heading
       )}
       {suggestion.setting?.location && (
         <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.75, color: "text.secondary" }}>
@@ -260,6 +286,9 @@ function Sources({ sources, label, wpAdmin }: { sources: AssistantSource[]; labe
               underline="always"
               sx={{
                 ...LINK_SX,
+                // Smaller than the answer text (0.95rem), so the sources read as a footnote to it.
+                fontSize: "0.875rem",
+                lineHeight: 1.43,
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 0.5,
@@ -761,7 +790,12 @@ export default function AssistantPanel({
         }}
       >
         {/* The welcome already says who this is, so the title shows only once a chat has started. */}
-        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, flexGrow: 1, minHeight: "1.75em" }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          // The title's own width decides between the full name and "AI Agent" (container query below).
+          sx={{ fontWeight: 700, flexGrow: 1, minWidth: 0, minHeight: "1.75em", containerType: "inline-size" }}
+        >
           {!welcome && (
             <Link
               href={agentPageUrl(surface)}
@@ -776,7 +810,13 @@ export default function AssistantPanel({
                 "&:visited, &:hover, &:focus, &:active": { color: "transparent" },
               }}
             >
-              {strings.ask_title}
+              {/* A narrow panel shows the short name on one line instead of the full name over two. */}
+              <Box component="span" sx={{ "@container (max-width: 12em)": { display: "none" } }}>
+                {strings.ask_title}
+              </Box>
+              <Box component="span" sx={{ display: "none", "@container (max-width: 12em)": { display: "inline" } }}>
+                {strings.ask_title_short}
+              </Box>
             </Link>
           )}
         </Typography>

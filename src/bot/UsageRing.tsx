@@ -4,6 +4,7 @@ import hubApps from "../apps";
 import strings from "../strings";
 import type { HubApp } from "../types";
 import { suitePassStep } from "./agentLink";
+import { LINK_SX } from "./linkStyle";
 import { level, percent, resetLabel, ringShare, shareOf, type AssistantUsage, type UsageWindow } from "./usage";
 
 const SUITE_URL = "https://reinventwp.com/suite";
@@ -66,10 +67,24 @@ function Sentence({ template, link }: { template: string; link: { href: string; 
   return (
     <>
       {before}
-      <Link href={link.href} target={link.external ? "_blank" : undefined} rel={link.external ? "noopener" : undefined} underline="always">
+      <Link href={link.href} target={link.external ? "_blank" : undefined} rel={link.external ? "noopener" : undefined} underline="always" sx={LINK_SX}>
         {link.label}
       </Link>
       {after}
+    </>
+  );
+}
+
+/** "Have a Suite Pass? Then …": the words "Suite Pass" link to its page on reinventwp.com, with the hub's tracking tags. */
+function HaveSuitePass({ apps }: { apps: HubApp[] }) {
+  const [before, rest = ""] = strings.ask_usage_have.split("{suite}");
+  return (
+    <>
+      {before}
+      <Link href={hubApps.siteLink(SUITE_URL, "assistant", "usage_ring")} target="_blank" rel="noopener" underline="always" sx={LINK_SX}>
+        {strings.ask_usage_suite_name}
+      </Link>
+      <Sentence template={rest} link={suitePassStep(apps)} />
     </>
   );
 }
@@ -84,13 +99,13 @@ function FreeSteps({ apps, paid }: { apps: HubApp[]; paid: boolean }) {
       {!paid && (
         <Typography variant="caption" color="text.secondary">
           {strings.ask_usage_more}{" "}
-          <Link href={hubApps.siteLink(SUITE_URL, "assistant", "usage_ring")} target="_blank" rel="noopener" underline="always">
+          <Link href={hubApps.siteLink(SUITE_URL, "assistant", "usage_ring")} target="_blank" rel="noopener" underline="always" sx={LINK_SX}>
             {strings.ask_usage_suite_link}
           </Link>
         </Typography>
       )}
       <Typography variant="caption" color="text.secondary">
-        <Sentence template={paid ? strings.ask_usage_have : strings.ask_usage_bought} link={suitePassStep(apps)} />
+        {paid ? <HaveSuitePass apps={apps} /> : <Sentence template={strings.ask_usage_bought} link={suitePassStep(apps)} />}
       </Typography>
     </Stack>
   );

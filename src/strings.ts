@@ -47,6 +47,7 @@ const strings = {
   coming_soon: "Coming soon",
   ask: "Describe a problem with your site…",
   ask_title: "Reinvent WP AI Agent",
+  ask_title_short: "AI Agent",
   ask_intro: "Tell me what's wrong with your site, and we'll give you a solution.",
   ask_notice: "We send your message, attachments and Reinvent WP app list to answer you. Nothing is saved.",
   ask_notice_website: "We send your message and attachments to answer you, and keep the conversation (not the attachments) to improve our answers.",
@@ -265,7 +266,9 @@ const strings = {
   ask_usage_more: "Want a higher chat limit?",
   ask_usage_suite_link: "Get the Suite Pass",
   ask_usage_bought: "Already bought it? Then %s so we can confirm it and give you a higher chat limit.",
-  ask_usage_have: "Have a Suite Pass? Then %s so we can confirm it and give you a higher chat limit.",
+  /** {suite} becomes a link to the Suite Pass page; %s the AI Agent step. */
+  ask_usage_have: "Have a {suite}? Then %s so we can confirm it and give you a higher chat limit.",
+  ask_usage_suite_name: "Suite Pass",
   ask_usage_enter_key: "enter your Suite Pass key in AI Agent",
   ask_reply_remove: "Remove quote",
   ask_remove_image: "Remove image",

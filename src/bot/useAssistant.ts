@@ -81,6 +81,8 @@ export interface AssistantSuggestion {
   slug: string;
   title: string;
   reason: string;
+  /** The plugin's square icon, a full URL (task #1245); older Services answers and saved chats have none. */
+  icon?: string;
   setting?: AssistantSetting;
 }
 
