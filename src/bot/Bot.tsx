@@ -119,7 +119,9 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // everything"; the bar had turned into a button because it sat over the Dashboard's Activity links).
   const barWanted = !hosted && available && !asking && placement === "bar";
   const launcherWanted = available && !asking && placement !== "bar";
-  useShift(config.shift, !hosted && open && panelMode === "beside", besideWidth.width + 20, resizingBeside);
+  // The page moves in by exactly the panel's width: wp-admin's own 20px right margin is the gap (operator, 12-06: an
+  // extra 20px here made a double gap).
+  useShift(config.shift, !hosted && open && panelMode === "beside", besideWidth.width, resizingBeside);
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
   useEffect(() => embedStore.onOpenChat((id) => void assistant.openChat(id)), [assistant.openChat]);

@@ -96,7 +96,7 @@ describe("the panel's width beside the page", () => {
 
   it("is wired: the page's room follows the width, and the edge only shows beside the page on a wide screen", () => {
     const bot = readFileSync(new URL("./Bot.tsx", import.meta.url), "utf8");
-    expect(bot).toContain("besideWidth.width + 20, resizingBeside");
+    expect(bot).toContain("besideWidth.width, resizingBeside");
     expect(bot).toContain("besideWidth={besideWidth}");
     const panel = readFileSync(new URL("./AssistantPanel.tsx", import.meta.url), "utf8");
     expect(panel).toContain('!embedded && panelMode === "beside" && wideBeside && !placed');
