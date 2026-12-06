@@ -1,11 +1,12 @@
-import { ASK_EXAMPLES, ASK_TYPING } from "../strings";
-import type { BotQuestion } from "./types";
+import { ASK_EXAMPLES, ASK_TYPING, PLUGIN_QUESTIONS } from "../strings";
+import type { BotConfig, BotQuestion } from "./types";
 
 /*
  * Page questions (operator, 12-06): a host page can suggest questions that fit it, as "Try asking" chips on the empty
  * chat and as lines typed into the minimized bar. reinventwp.com sends the current page's list in
  * window.reinventwpBot.questions (read at load) and through window.reinventwpBotApi.setQuestions() after a page change
- * (embed.ts). A page without its own list, or a list that leaves a place empty, gets the assistant's own questions.
+ * (embed.ts). In wp-admin, a plugin's own admin page gets that plugin's questions (strings.ts PLUGIN_QUESTIONS). A
+ * page without its own list, or a list that leaves a place empty, gets the assistant's own questions.
  */
 
 /** Chips shown on the empty chat, at most. */
@@ -77,7 +78,34 @@ export function barOf(questions: BotQuestion[]): BarLine[] {
   return pageBarOf(questions) ?? ASK_TYPING.map((text) => ({ text, holdMs: MIN_HOLD_MS }));
 }
 
-let current: BotQuestion[] = readQuestions(typeof window === "undefined" ? undefined : window.reinventwpBot?.questions);
+/** The `page` query argument of an admin URL ("admin.php?page=reinvent-watermark" → "reinvent-watermark"), or "". */
+function adminPageOf(url: string, base: string): string {
+  try {
+    return new URL(url, base).searchParams.get("page") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The questions of the plugin whose own admin page is open, or []: wp-admin only, and only on that plugin's page
+ * (AI Agent can show the assistant on every admin page with page "ai-agent"; its questions belong on its own page).
+ *
+ * @example
+ * pluginPageQuestions({ surface: "wp-admin", page: "reinvent-watermark", apps: [{ slug: "reinvent-watermark", open_url: "https://site/wp-admin/upload.php?page=reinvent-watermark" }] }, "https://site/wp-admin/upload.php?page=reinvent-watermark");
+ * // [{ text: "Can I remove the watermark later?", chip: true, bar: true }, …]
+ */
+export function pluginPageQuestions(config: Pick<BotConfig, "surface" | "page" | "apps"> | undefined, href: string): BotQuestion[] {
+  const texts = config?.surface === "wp-admin" ? PLUGIN_QUESTIONS[config.page] : undefined;
+  const app = texts && config?.apps?.find((item) => item.slug === config.page);
+  const open = app?.open_url ? adminPageOf(app.open_url, href) : "";
+  if (!texts || !open || open !== adminPageOf(href, href)) return [];
+  return texts.map((text, index) => ({ text, ...(index < MAX_CHIPS && { chip: true }), bar: true }));
+}
+
+const config = typeof window === "undefined" ? undefined : window.reinventwpBot;
+const sent = readQuestions(config?.questions);
+let current: BotQuestion[] = sent.length || typeof window === "undefined" ? sent : pluginPageQuestions(config, window.location.href);
 const listeners = new Set<() => void>();
 
 /** The current page's questions, for useSyncExternalStore. */

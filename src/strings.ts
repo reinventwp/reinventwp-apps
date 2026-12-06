@@ -366,6 +366,41 @@ export const ASK_TYPING = [
 ];
 
 /** Example problems shown before the first message. */
+/**
+ * Questions on each plugin's own admin page, by WordPress.org slug (operator, 12-06: "also on all our plugins'
+ * setting pages; it will lure the admin to use the bot"). Taken from each plugin's readme FAQ, which the assistant
+ * searches, so every one has an answer. The first three are the "Try asking" chips; all are typed in the minimized bar
+ * and the balloon over the round button (questions.ts).
+ */
+export const PLUGIN_QUESTIONS: Record<string, string[]> = {
+  "natural-text-to-speech": [
+    "Which languages and voices are available?",
+    "Does it work with my theme and page builder?",
+    "Where are my API keys stored?",
+    "Does word highlighting work with OpenAI?",
+  ],
+  "ai-agent": ["Is it safe to connect an AI app to my site?", "Which AI apps can connect?", "Do I need an ElevenLabs account?", "The assistant doesn't show on my site. Why?"],
+  "reinvent-media-cleanup": ["Will it delete images my page builder uses?", "What is the safety net?", 'What does "Check first" mean?', "What happens when I move a file to the trash?"],
+  "reinvent-retina-images": [
+    "When do I need to regenerate thumbnails?",
+    'Should I use "Fix my images" or "Regenerate everything"?',
+    "Will it overwrite my original images?",
+    "Why didn't some images get a retina size?",
+  ],
+  "reinvent-rename-replace-media": ["Will renaming break my pages?", "Can I undo a rename?", "How long are replaced files kept?", "What's the difference between the two replace options?"],
+  "reinvent-database-cleaner": ["Can I undo a cleanup?", "Where are the backups stored?", "How do you know which plugin a table belongs to?", "Why can't I remove a table from the browser?"],
+  "reinvent-watermark": ["Can I remove the watermark later?", "I changed my logo. Will I get two watermarks?", "Does it work on images I uploaded before?", "Which images get a watermark?"],
+  "reinvent-auto-featured-image": ["Which image does it pick?", "Will it replace featured images I already set?", "Can I undo it?", "Will it add images to my pages too?"],
+  "reinvent-image-zoom": ["How do I stop one image from zooming?", "The zoom looks blurry. Why?", "Does it work with WooCommerce?", "Is the zoom in the wrong place with my sticky header?"],
+  "reinvent-image-links": ["Where do I set the link?", "Does it work with classic galleries?", "What happens to my links if I deactivate it?"],
+  "reinvent-rss-featured-image": ["My newsletter still shows no image. Why?", "Can I choose the image size?", "Does it change my website?"],
+  "reinvent-lightbox": ["Which images open in the lightbox?", "Where do the photo details come from?", 'Does it work with "Expand on click"?'],
+  "reinvent-alt-text": ["Will it change alt text I already wrote?", "How do I undo it?", "Why do some images stay without alt text?", "What about decorative images?"],
+  "reinvent-image-hotspot": ["How do I add or move a point?", "Can I use it on more than one image?", "Does it work with page builders?", "Does it work on phones?"],
+  "reinvent-image-comparison": ["Which image is on which side?", "What if my two images have different sizes?", "Can I set where the slider starts?", 'Can I hide the "Before" and "After" labels?'],
+  "reinvent-audio-player": ["Do I have to change my posts?", "Can I hide the download button?", 'How does "resume where you stopped" work?', "Will it change the Text to Speech player?"],
+};
+
 export const ASK_EXAMPLES = ["My media library is full of images I don't use", "My site feels slow", "I want visitors to listen to my posts"];
 
 export type HubStrings = typeof strings;

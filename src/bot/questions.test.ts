@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ASK_EXAMPLES, ASK_TYPING } from "../strings";
-import { barOf, chipsOf, holdMs, MIN_HOLD_MS, pageBarOf, questionStore, readQuestions } from "./questions";
+import { ASK_EXAMPLES, ASK_TYPING, PLUGIN_QUESTIONS } from "../strings";
+import { barOf, chipsOf, holdMs, MIN_HOLD_MS, pageBarOf, pluginPageQuestions, questionStore, readQuestions } from "./questions";
+import type { HubApp } from "../types";
 import { nextStep } from "./useTypewriter";
 
 describe("page questions (operator 12-06)", () => {
@@ -49,5 +50,33 @@ describe("page questions (operator 12-06)", () => {
     expect(chipsOf(questionStore.get())).toEqual(ASK_EXAMPLES);
     expect(calls).toBe(2);
     stop();
+  });
+
+  describe("a plugin's own admin page (operator 12-06)", () => {
+    const watermark = { slug: "reinvent-watermark", open_url: "https://site.test/wp-admin/upload.php?page=reinvent-watermark" } as HubApp;
+    const agent = { slug: "ai-agent", open_url: "https://site.test/wp-admin/admin.php?page=ai-agent" } as HubApp;
+    const on = (href: string, page: string) => pluginPageQuestions({ surface: "wp-admin", page, apps: [watermark, agent] }, href);
+
+    it("gets that plugin's questions: the first three as chips, all in the bar", () => {
+      const questions = on("https://site.test/wp-admin/upload.php?page=reinvent-watermark&tab=settings", "reinvent-watermark");
+      expect(questions.map((question) => question.text)).toEqual(PLUGIN_QUESTIONS["reinvent-watermark"]);
+      expect(chipsOf(questions)).toHaveLength(3);
+      expect(pageBarOf(questions)).toHaveLength(PLUGIN_QUESTIONS["reinvent-watermark"].length);
+    });
+
+    it("stays empty elsewhere: AI Agent's assistant on other admin pages, the Apps page, the website", () => {
+      expect(on("https://site.test/wp-admin/edit.php", "ai-agent")).toEqual([]);
+      expect(on("https://site.test/wp-admin/admin.php?page=reinvent-watermark", "ai-agent")).toEqual([]);
+      expect(on("https://site.test/wp-admin/admin.php?page=reinventwp", "apps")).toEqual([]);
+      expect(pluginPageQuestions({ surface: "website", page: "reinvent-watermark", apps: [watermark] }, watermark.open_url)).toEqual([]);
+      expect(pluginPageQuestions({ surface: "wp-admin", page: "reinvent-watermark", apps: [] }, watermark.open_url)).toEqual([]);
+    });
+
+    it("has questions for every plugin, short enough for the bar", () => {
+      for (const [slug, texts] of Object.entries(PLUGIN_QUESTIONS)) {
+        expect(texts.length, slug).toBeGreaterThanOrEqual(3);
+        for (const text of texts) expect(text.length, text).toBeLessThanOrEqual(60);
+      }
+    });
   });
 });
