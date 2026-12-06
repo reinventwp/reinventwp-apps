@@ -12,6 +12,7 @@ import {
   Button,
   ButtonBase,
   Chip,
+  Collapse,
   chipClasses,
   IconButton,
   InputBase,
@@ -66,8 +67,8 @@ import { timingLine } from "./timings";
 /** Width of the panel on wide screens until the admin drags its edge (placement.ts); the page makes room for it. */
 export const PANEL_WIDTH = BESIDE_DEFAULT_WIDTH;
 
-/** Chat background: a soft off-white, so the white composer box and answer cards stand out (like Claude). */
-const CHAT_BG = "#F7F7F5";
+/** Chat background: white, like the hub cards; the composer box keeps its border. */
+const CHAT_BG = "#FFFFFF";
 
 /** Header: a little darker than the chat, so the title bar reads as its own strip. */
 const HEADER_BG = "#EEEEEB";
@@ -232,38 +233,54 @@ function SuggestionCard({ suggestion, apps }: { suggestion: AssistantSuggestion;
   );
 }
 
-/** Links to the reinventwp.com sections the answer is based on. */
+/** Links to the reinventwp.com sections the answer is based on, under a "Read more" toggle (open at first). */
 function Sources({ sources, label, wpAdmin }: { sources: AssistantSource[]; label: string; wpAdmin: boolean }) {
+  const [open, setOpen] = useState(true);
   return (
-    <Stack spacing={0.5}>
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-        {label}
-      </Typography>
-      {sources.map((source) => (
-        <Link
-          key={source.id}
-          href={wpAdmin ? hubApps.siteLink(source.url, "assistant") : source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="body2"
-          underline="always"
-          sx={{
-            ...LINK_SX,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 0.5,
-            // In the column the link would stretch to the panel's width; only the words are clickable.
-            alignSelf: "flex-start",
-            maxWidth: "100%",
-          }}
-        >
-          <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 300 }}>
-            {source.title}
-          </Box>
-          <OpenInNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-        </Link>
-      ))}
-    </Stack>
+    <Box>
+      <ButtonBase
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        sx={{ gap: 0.5, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "text.secondary", "&:hover, &:focus-visible": { color: "text.primary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
+      >
+        <Typography variant="caption" sx={{ fontWeight: 600 }}>
+          {label}
+        </Typography>
+        <KeyboardArrowDownRoundedIcon sx={{ fontSize: 18, transition: "transform 150ms ease", transform: open ? "rotate(180deg)" : "none" }} />
+      </ButtonBase>
+      <Collapse in={open} unmountOnExit>
+        <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+          {sources.map((source) => (
+            <Link
+              key={source.id}
+              href={wpAdmin ? hubApps.siteLink(source.url, "assistant") : source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="body2"
+              underline="always"
+              sx={{
+                ...LINK_SX,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                // In the column the link would stretch to the panel's width; only the words are clickable.
+                alignSelf: "flex-start",
+                maxWidth: "100%",
+                // The new-tab mark shows only while the link is hovered or focused (always on touch screens).
+                "& .rwpbot-new-tab": { opacity: 0, transition: "opacity 150ms ease" },
+                "&:hover .rwpbot-new-tab, &:focus-visible .rwpbot-new-tab": { opacity: 1 },
+                "@media (hover: none)": { "& .rwpbot-new-tab": { opacity: 1 } },
+              }}
+            >
+              <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 300 }}>
+                {source.title}
+              </Box>
+              <OpenInNewRoundedIcon className="rwpbot-new-tab" sx={{ fontSize: 14, flexShrink: 0 }} />
+            </Link>
+          ))}
+        </Stack>
+      </Collapse>
+    </Box>
   );
 }
 
@@ -737,7 +754,7 @@ export default function AssistantPanel({
                   right: 0,
                   top: "100%",
                   height: 20,
-                  background: `linear-gradient(to top, rgba(247, 247, 245, 0), ${CHAT_BG})`,
+                  background: `linear-gradient(to top, rgba(255, 255, 255, 0), ${CHAT_BG})`,
                   pointerEvents: "none",
                 },
               }),
@@ -959,7 +976,7 @@ export default function AssistantPanel({
             right: 0,
             top: -20,
             height: 20,
-            background: `linear-gradient(to bottom, rgba(247, 247, 245, 0), ${CHAT_BG})`,
+            background: `linear-gradient(to bottom, rgba(255, 255, 255, 0), ${CHAT_BG})`,
             pointerEvents: "none",
           },
         }}

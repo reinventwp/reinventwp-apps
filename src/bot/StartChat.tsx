@@ -4,7 +4,7 @@ import strings, { RECEPTION_PHRASES } from "../strings";
 import SoulIntro from "./SoulIntro";
 
 /** Same surface as the chat (AssistantPanel CHAT_BG), so pressing Start only swaps the button for the chat. */
-const CHAT_BG = "#F7F7F5";
+const CHAT_BG = "#FFFFFF";
 
 /**
  * The chat before it starts, drawn into a host's spot that asked to wait (embed.ts `waitForStart`): the chat's own

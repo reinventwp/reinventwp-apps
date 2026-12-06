@@ -240,7 +240,7 @@ const strings = {
   ask_error: "The assistant couldn't answer. Please try again.",
   ask_error_after_steps: "The steps above are done, but the assistant's answer didn't arrive. Ask again if you need anything else.",
   ask_offline: "The assistant is offline right now. Please try again later.",
-  ask_sources: "Read more on reinventwp.com",
+  ask_sources: "Read more",
   ask_search_one: "%d search",
   ask_search_many: "%d searches",
   ask_section_one: "%d section read",

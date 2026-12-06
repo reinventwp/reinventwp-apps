@@ -40,7 +40,7 @@ export default function ResearchDetail({ research, apps }: { research: Assistant
         aria-expanded={open}
         aria-controls={panelId}
         title={summary}
-        sx={{ gap: 0.75, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "text.secondary", "&:hover, &:focus-visible": { color: "text.primary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
+        sx={{ gap: 0.75, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "rgba(7, 21, 34, 0.45)", "&:hover, &:focus-visible": { color: "text.secondary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
       >
         <TravelExploreRoundedIcon sx={{ fontSize: 16 }} />
         <Typography variant="caption" sx={{ fontSize: "0.8rem" }}>

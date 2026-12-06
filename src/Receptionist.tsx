@@ -70,7 +70,7 @@ export default function Receptionist() {
       aria-label={strings.ask_title}
       component="aside"
       ref={spot}
-      sx={{ bgcolor: "#F7F7F5", border: NEUTRAL_BORDER, borderRadius: 3, height: "100%", overflow: "hidden", position: "relative" }}
+      sx={{ bgcolor: "#FFFFFF", border: NEUTRAL_BORDER, borderRadius: 3, height: "100%", overflow: "hidden", position: "relative" }}
     />
   );
 }
