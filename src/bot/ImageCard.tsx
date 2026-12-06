@@ -8,6 +8,8 @@ import type { HubApp } from "../types";
 import { UNDO_TOOL } from "./agent";
 import { ApprovalCard, FailedText } from "./AgentSteps";
 import { suitePassStep } from "./agentLink";
+import { imageTooltip } from "./imageTooltip";
+import ImageViewer from "./ImageViewer";
 import { safePageContext } from "./pageContext";
 import {
   armDrop,
@@ -42,8 +44,8 @@ function Picture({ src, alt, label, onView, onDragStart }: { src: string; alt: s
           {label}
         </Typography>
       )}
-      <Tooltip title={strings.image_view}>
-        <ButtonBase onClick={() => onView(src)} aria-label={strings.image_view} sx={{ borderRadius: 1.5, display: "block" }}>
+      <Tooltip title={imageTooltip(Boolean(onDragStart))}>
+        <ButtonBase onClick={() => onView(src)} aria-label={imageTooltip(Boolean(onDragStart))} sx={{ borderRadius: 1.5, display: "block" }}>
           <Box
             component="img"
             src={src}
@@ -66,13 +68,13 @@ export function ImageCard({
   image,
   agent,
   postId,
-  onView,
   onUndo,
 }: {
   image: ChatImage;
   agent?: BotAgentConfig;
   postId?: number;
-  onView: (src: string) => void;
+  /** Kept for callers; since task #1246 the card opens its own full-size view (it can drag into the post from there). */
+  onView?: (src: string) => void;
   /** Undoes a journaled change in the chat (the step's Undo); answers "" or why it couldn't. */
   onUndo?: (changeId: number) => Promise<string>;
 }) {
@@ -118,6 +120,8 @@ export function ImageCard({
   const win = window as unknown as EditorWin;
   const editor = openEditor(win);
   // The post open in an editor, else the one this screen is about (an edit screen read from the page).
+  // Task #1246: the card opens its own full-size view, so its picture can be dragged into the post from there too.
+  const [viewing, setViewing] = useState<string | null>(null);
   const [pagePost] = useState(() => postId ?? image.postId ?? safePageContext()?.post?.id ?? 0);
   // A retouch of a post the question named comes back to that post, even from another post's editor.
   const post = image.postId ?? editor?.postId ?? pagePost;
@@ -193,6 +197,7 @@ export function ImageCard({
     event.currentTarget.addEventListener("dragend", () => window.setTimeout(() => { disarm.current?.(); disarm.current = null; }, 0), { once: true });
   };
 
+  const dragOK = editor?.kind === "block";
   const said: Record<Done, string> = {
     saved: strings.image_saved,
     featured: strings.image_featured_done,
@@ -205,9 +210,10 @@ export function ImageCard({
   return (
     <Box role="group" aria-label={image.title} data-rwpbot-image={image.kind} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
       <Stack direction="row" spacing={1}>
-        {before && <Picture src={before.src} alt={before.title ?? ""} label={strings.image_before} onView={onView} />}
-        <Picture src={image.src} alt={image.alt} label={before ? strings.image_after : undefined} onView={onView} onDragStart={editor?.kind === "block" ? onDragStart : undefined} />
+        {before && <Picture src={before.src} alt={before.title ?? ""} label={strings.image_before} onView={setViewing} />}
+        <Picture src={image.src} alt={image.alt} label={before ? strings.image_after : undefined} onView={setViewing} onDragStart={dragOK ? onDragStart : undefined} />
       </Stack>
+      <ImageViewer src={viewing} onClose={() => setViewing(null)} onDragStart={dragOK && viewing === image.src ? onDragStart : undefined} />
       {/* What it will be saved as (the save tool's title and alt): the admin sees it before pressing anything. */}
       <Typography variant="body2" component="p" sx={{ mt: 1, fontWeight: 600, overflowWrap: "anywhere" }} data-rwpbot-image-title="">
         {image.title}
