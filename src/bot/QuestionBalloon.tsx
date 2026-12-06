@@ -12,7 +12,8 @@ interface QuestionBalloonProps {
   holds: number[];
   /** The fixed label (screen readers, reduced motion). */
   label: string;
-  onOpen: () => void;
+  /** Opens the chat with the question on screen (whole, however much is typed). */
+  onOpen: (question: string) => void;
   onHide: () => void;
   hideLabel: string;
 }
@@ -22,11 +23,12 @@ const rise = keyframes`from { opacity: 0; transform: translateY(6px); } to { opa
 
 /**
  * The speech balloon over the round button (operator, 12-06: "where is the chat balloon?"): with the assistant
- * minimized to an icon, it types the page's questions as the bar does, and opens the chat when clicked. It sits
+ * minimized to an icon, it types the page's questions as the bar does; a click opens the chat with the question on
+ * screen in the field, ready to send or change. It sits
  * inside the button's box (absolute, so the drag limits still measure the button alone) and moves with it.
  */
 export default function QuestionBalloon({ side, phrases, holds, label, onOpen, onHide, hideLabel }: QuestionBalloonProps) {
-  const { text, animated } = useTypewriter(phrases, true, holds);
+  const { text, phrase, animated } = useTypewriter(phrases, true, holds);
   const longest = phrases.reduce((a, b) => (b.length > a.length ? b : a), "");
   const tooltip = side === "left" ? "right" : "left";
   return (
@@ -45,7 +47,7 @@ export default function QuestionBalloon({ side, phrases, holds, label, onOpen, o
       }}
     >
       <ButtonBase
-        onClick={onOpen}
+        onClick={() => onOpen(phrase)}
         aria-haspopup="dialog"
         aria-label={label}
         sx={{

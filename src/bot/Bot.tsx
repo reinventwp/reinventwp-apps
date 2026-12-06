@@ -86,6 +86,17 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
     return lines && { phrases: lines.map((line) => line.text), holds: lines.map((line) => line.holdMs) };
   }, [questions]);
   const [balloonHidden, setBalloonHidden] = useState(() => readFlag(sessionStore(), BALLOON_HIDDEN_KEY));
+  // A page question clicked in the bar or balloon goes into the chat field, ready to send (operator, 12-06). The
+  // assistant's own lines ("Describe a problem with your site…") are prompts, not questions: they open an empty field.
+  const [prefill, setPrefill] = useState("");
+  const openWith = (question: string) => {
+    setPrefill(question);
+    setAsking(true);
+  };
+  const openEmpty = () => {
+    setPrefill("");
+    setAsking(true);
+  };
   const hideBalloon = () => {
     setBalloonHidden(true);
     writeFlag(sessionStore(), BALLOON_HIDDEN_KEY, true);
@@ -214,7 +225,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           phrases={barPhrases}
           holds={barHolds}
           anchor={anchor}
-          onOpen={() => setAsking(true)}
+          onOpen={(phrase) => (balloon ? openWith(phrase) : openEmpty())}
           onMinimize={() => setPlacement("right")}
           minimizeLabel={strings.ask_minimize}
         />
@@ -224,7 +235,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           side={placement as "left" | "right"}
           label={strings.ask_launcher}
           restoreLabel={strings.ask_restore}
-          onOpen={() => setAsking(true)}
+          onOpen={openEmpty}
           onRestore={() => setPlacement("bar")}
           balloon={
             balloon &&
@@ -235,7 +246,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
                 phrases={balloon.phrases}
                 holds={balloon.holds}
                 label={strings.ask}
-                onOpen={() => setAsking(true)}
+                onOpen={openWith}
                 onHide={hideBalloon}
                 hideLabel={strings.ask_balloon_hide}
               />
@@ -257,7 +268,10 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           onApprove={assistant.answerApproval}
           onSend={assistant.send}
           onReset={assistant.reset}
-          onClose={() => setAsking(false)}
+          onClose={() => {
+            setAsking(false);
+            setPrefill("");
+          }}
           placement={placement}
           onPlacementChange={setPlacement}
           panelMode={panelMode}
@@ -274,6 +288,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           offline={serviceOn === false}
           besideWidth={besideWidth}
           onBesideResizing={setResizingBeside}
+          initialDraft={prefill}
         />
       )}
     </ThemeProvider>

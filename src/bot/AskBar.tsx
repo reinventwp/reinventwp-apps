@@ -16,7 +16,8 @@ interface AskBarProps {
   holds?: number[];
   /** The page area to centre over (the WordPress content area, or the viewport). */
   anchor: { left: number; width: number };
-  onOpen: () => void;
+  /** Opens the panel; gets the whole line on screen, so a page question can go into the chat field. */
+  onOpen: (phrase: string) => void;
   /** Shrinks the field to a chat icon (shown on hover). */
   onMinimize: () => void;
   minimizeLabel: string;
@@ -31,7 +32,7 @@ const blink = keyframes`50% { opacity: 0; }`;
  * It can be dragged elsewhere (the spot is remembered); a click without moving still opens the panel.
  */
 export default function AskBar({ placeholder, phrases, holds, anchor, onOpen, onMinimize, minimizeLabel, barRef }: AskBarProps) {
-  const { text, animated } = useTypewriter(phrases, true, holds);
+  const { text, phrase, animated } = useTypewriter(phrases, true, holds);
   const { dragging, transform, handlers } = useDragOffset("reinventwp-assistant-bar-offset", barRef);
 
   return (
@@ -56,7 +57,7 @@ export default function AskBar({ placeholder, phrases, holds, anchor, onOpen, on
         }}
       >
         <ButtonBase
-          onClick={onOpen}
+          onClick={() => onOpen(phrase)}
           aria-haspopup="dialog"
           aria-label={placeholder}
           sx={{

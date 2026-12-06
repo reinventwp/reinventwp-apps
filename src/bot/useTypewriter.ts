@@ -26,9 +26,10 @@ const prefersReducedMotion = () => typeof window !== "undefined" && window.match
 
 /**
  * Types each phrase, holds it, erases it and moves to the next, while `running`. With reduced
- * motion it just shows the first phrase. It waits while the browser tab is hidden.
+ * motion it just shows the first phrase. It waits while the browser tab is hidden. `phrase` is the whole phrase on
+ * screen, however much of it is typed.
  */
-export default function useTypewriter(phrases: string[], running: boolean, holds?: number[]): { text: string; animated: boolean } {
+export default function useTypewriter(phrases: string[], running: boolean, holds?: number[]): { text: string; phrase: string; animated: boolean } {
   const animated = running && phrases.length > 1 && !prefersReducedMotion();
   const [state, setState] = useState<TypewriterState>({ index: 0, length: animated ? 0 : (phrases[0]?.length ?? 0), erasing: false });
 
@@ -43,5 +44,5 @@ export default function useTypewriter(phrases: string[], running: boolean, holds
   }, [animated, phrases, holds, state]);
 
   const phrase = phrases[animated ? state.index : 0] ?? "";
-  return { text: animated ? phrase.slice(0, state.length) : phrase, animated };
+  return { text: animated ? phrase.slice(0, state.length) : phrase, phrase, animated };
 }

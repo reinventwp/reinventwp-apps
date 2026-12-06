@@ -168,6 +168,8 @@ interface AssistantPanelProps {
   showTimings?: boolean;
   /** Only shows a conversation (a chat log): no input, no reply button. */
   readOnly?: boolean;
+  /** Text the chat field starts with: the page question the visitor clicked in the bar or balloon (questions.ts). */
+  initialDraft?: string;
 }
 
 /** The AI Agent page on reinventwp.com; from wp-admin it carries UTM tags. */
@@ -458,8 +460,9 @@ export default function AssistantPanel({
   readOnly = false,
   showTimings = false,
   agent,
+  initialDraft = "",
 }: AssistantPanelProps) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const last = messages[messages.length - 1];
   const now = useNow();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -467,7 +470,10 @@ export default function AssistantPanel({
 
   useEffect(() => {
     // In a spot of a page the field takes the focus without the page jumping to it.
-    inputRef.current?.focus({ preventScroll: inline });
+    const input = inputRef.current;
+    input?.focus({ preventScroll: inline });
+    // A question brought from the bar or balloon: the caret goes after it, ready to send or add to.
+    input?.setSelectionRange(input.value.length, input.value.length);
   }, [inline]);
 
   useEffect(() => {
