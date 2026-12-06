@@ -1,9 +1,11 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { embedStore } from "./embed";
 import type { ChatMessage } from "./useAssistant";
-import strings, { ASK_TYPING } from "../strings";
+import strings from "../strings";
+import { barOf, pageBarOf, questionStore } from "./questions";
+import QuestionBalloon from "./QuestionBalloon";
 import theme from "../theme";
 import AskBar from "./AskBar";
 import ChatLauncher from "./ChatLauncher";
@@ -17,7 +19,7 @@ import type { BotAgentConfig, BotConfig } from "./types";
 import useApps from "./useApps";
 import useAssistant from "./useAssistant";
 import useAvailability from "./useAvailability";
-import useStoredFlag, { OPEN_KEY } from "./storedFlag";
+import useStoredFlag, { OPEN_KEY, readFlag, writeFlag } from "./storedFlag";
 import { isDevSite, TIMINGS_KEY } from "./timings";
 import usePlacement, { useBesideWidth, usePanelMode } from "./placement";
 import usePageAllows from "./usePageAllows";
@@ -29,6 +31,17 @@ import { useAnchor, useShift } from "./useShift";
  * shows without asking: Services is first contacted when the admin opens it (WordPress.org guideline 7), with one
  * call, the usage, which also says whether the assistant is on; one that turns out to be off says so in the panel.
  */
+/** The visitor hid the round button's question balloon (QuestionBalloon) for this visit. */
+const BALLOON_HIDDEN_KEY = "reinventwp-assistant-balloon-hidden";
+
+const sessionStore = (): Storage | undefined => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+};
+
 export default function Bot({ config, agent }: { config: BotConfig; agent?: BotAgentConfig }) {
   const apps = useApps(config);
   const pageAllows = usePageAllows();
@@ -61,6 +74,22 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const engaged = !readOnly && (!waits || (hosted && !gated) || (pageAllows && asking));
   // A host page may hand over the agent config (the AI Agent dev server has no printed one).
   const hostAgent = useSyncExternalStore(embedStore.subscribe, embedStore.agent, () => undefined);
+  // The page's questions for the minimized bar (questions.ts): the website changes them with each page.
+  const questions = useSyncExternalStore(questionStore.subscribe, questionStore.get, questionStore.get);
+  const barLines = useMemo(() => barOf(questions), [questions]);
+  const barPhrases = useMemo(() => barLines.map((line) => line.text), [barLines]);
+  const barHolds = useMemo(() => barLines.map((line) => line.holdMs), [barLines]);
+  // With the assistant minimized to the round button, the page's own questions (none: no balloon) show in a balloon
+  // over it; hidden with its × for the rest of the visit (sessionStorage), so it doesn't follow the visitor around.
+  const balloon = useMemo(() => {
+    const lines = pageBarOf(questions);
+    return lines && { phrases: lines.map((line) => line.text), holds: lines.map((line) => line.holdMs) };
+  }, [questions]);
+  const [balloonHidden, setBalloonHidden] = useState(() => readFlag(sessionStore(), BALLOON_HIDDEN_KEY));
+  const hideBalloon = () => {
+    setBalloonHidden(true);
+    writeFlag(sessionStore(), BALLOON_HIDDEN_KEY, true);
+  };
   const assistant = useAssistant(config, strings.ask_error, apps, agent ?? hostAgent, engaged, !readOnly);
   // A conversation kept from before the reload goes on without asking again.
   const waiting = gated && assistant.messages.length === 0;
@@ -179,8 +208,11 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
       {settings}
       {barWanted && (
         <AskBar
+          // A new page's questions start typing from the first one.
+          key={barPhrases.join("\n")}
           placeholder={strings.ask}
-          phrases={ASK_TYPING}
+          phrases={barPhrases}
+          holds={barHolds}
           anchor={anchor}
           onOpen={() => setAsking(true)}
           onMinimize={() => setPlacement("right")}
@@ -194,6 +226,21 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           restoreLabel={strings.ask_restore}
           onOpen={() => setAsking(true)}
           onRestore={() => setPlacement("bar")}
+          balloon={
+            balloon &&
+            !balloonHidden && (
+              <QuestionBalloon
+                key={balloon.phrases.join("\n")}
+                side={placement as "left" | "right"}
+                phrases={balloon.phrases}
+                holds={balloon.holds}
+                label={strings.ask}
+                onOpen={() => setAsking(true)}
+                onHide={hideBalloon}
+                hideLabel={strings.ask_balloon_hide}
+              />
+            )
+          }
         />
       )}
       {open && (

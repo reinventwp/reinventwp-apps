@@ -24,6 +24,20 @@ export interface BotConfig {
   feedback?: { url: string; email?: string; origin?: string };
   /** A Reinvent WP plugin on this site has a paid licence: the usage popup then never offers the Suite Pass. */
   paid?: boolean;
+  /** Questions that fit this page (questions.ts); later pages send theirs through reinventwpBotApi.setQuestions(). */
+  questions?: BotQuestion[];
+}
+
+/** One suggested question for the page (questions.ts). */
+export interface BotQuestion {
+  /** The question, as a visitor would ask it. Keep bar questions under about 60 characters. */
+  text: string;
+  /** A "Try asking" chip on the empty chat; at most 3 show, in list order. */
+  chip?: boolean;
+  /** Typed into the minimized bar, one after another (two or more replace the default lines). */
+  bar?: boolean;
+  /** Seconds the typed question stays in the bar before it's erased (1–15); left out, worked out from its length. */
+  hold?: number;
 }
 
 /**

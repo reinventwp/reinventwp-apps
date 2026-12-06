@@ -114,6 +114,7 @@ const strings = {
   ask_minimize: "Minimize the assistant to an icon",
   ask_launcher: "Ask the Reinvent WP AI Agent",
   ask_restore: "Show the ask field again",
+  ask_balloon_hide: "Hide the suggested questions",
   ask_thinking: "Thinking…",
   ask_stage_docs: "Searching reinventwp.com…",
   ask_stage_website: "Searching the website…",

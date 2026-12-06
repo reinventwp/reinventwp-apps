@@ -20,13 +20,16 @@
  *   window.reinventwpBotApi.openSettings()             // opens the assistant's settings (where it shows, panel, placement)
  *   window.reinventwpBotApi.registerPage(page)         // a plugin's admin page gives the assistant tools while it's open
  *                                                      // (e.g. read and change its settings); returns an unregister function
+ *   window.reinventwpBotApi.setQuestions(questions)    // the questions that fit the page now (questions.ts): "Try asking"
+ *                                                      // chips and the minimized bar's lines; [] gives back the defaults
  *
  * bot.js may load before or after the host app, so it also fires "reinventwp-bot:ready" on window
  * once the API exists. After a host has mounted once, the floating ask bar stays hidden on that page (unless it
  * mounted `inline`: then the floating assistant is back whenever the spot is unmounted).
  */
 
-import type { BotAgentConfig, BotPage, PageTool } from "./types";
+import { questionStore } from "./questions";
+import type { BotAgentConfig, BotPage, BotQuestion, PageTool } from "./types";
 
 type Listener = () => void;
 
@@ -57,6 +60,7 @@ export interface BotEmbedApi {
   onChange: (listener: (change: BotEmbedChange) => void) => () => void;
   openSettings: () => void;
   registerPage: (page: BotPage) => () => void;
+  setQuestions: (questions: BotQuestion[]) => void;
 }
 
 declare global {
@@ -189,6 +193,9 @@ export function installEmbedApi(): void {
     },
     openSettings() {
       settingsListeners.forEach((listener) => listener());
+    },
+    setQuestions(questions) {
+      questionStore.set(questions);
     },
     registerPage(page) {
       // Only well-formed tools, named "<plugin>/<action>" like WordPress abilities, and only for this plugin.

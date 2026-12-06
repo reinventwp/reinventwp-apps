@@ -1,6 +1,7 @@
 import ChatRoundedIcon from "@mui/icons-material/ChatRounded";
 import OpenInFullRoundedIcon from "@mui/icons-material/OpenInFullRounded";
 import { Box, ButtonBase, IconButton, Tooltip } from "@mui/material";
+import type { ReactNode } from "react";
 import { NEUTRAL_BORDER } from "../theme";
 import { useDragOffset } from "./dragOffset";
 import FluidGradientOrb from "./fluidGradient/orb/FluidGradientOrb";
@@ -19,13 +20,15 @@ interface ChatLauncherProps {
   onRestore?: () => void;
   /** Watches the button's spot, so it hides while it would cover a page control (covers.ts). */
   launcherRef?: (element: HTMLElement | null) => void;
+  /** Shown over the button and dragged with it (QuestionBalloon). */
+  balloon?: ReactNode;
 }
 
 /**
  * The minimized assistant: a chat icon in a bottom corner that opens the panel. It can be dragged elsewhere (the spot
  * is remembered per corner); a click without moving still opens the panel.
  */
-export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRestore, launcherRef }: ChatLauncherProps) {
+export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRestore, launcherRef, balloon }: ChatLauncherProps) {
   const tooltip = side === "left" ? "right" : "left";
   const { dragging, transform, handlers } = useDragOffset(`reinventwp-assistant-${side}-offset`, launcherRef);
   const still = useStillFluid();
@@ -46,6 +49,7 @@ export default function ChatLauncher({ side, label, restoreLabel, onOpen, onRest
         "@media (hover: none)": { "& .rwp-restore": { opacity: 1 } },
       }}
     >
+      {balloon}
       <Tooltip title={label} placement={tooltip}>
         <ButtonBase
           onClick={onOpen}

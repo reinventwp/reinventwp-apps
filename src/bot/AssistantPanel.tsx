@@ -23,11 +23,12 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import MediaPicker from "./MediaPicker";
 import { restGetter, type LibraryImage } from "./siteImages";
 import hubApps from "../apps";
-import strings, { ASK_EXAMPLES, SOUL_PHRASES } from "../strings";
+import strings, { SOUL_PHRASES } from "../strings";
+import { chipsOf, questionStore } from "./questions";
 import { ApprovalCard, StepLines } from "./AgentSteps";
 import { ImageCard, LockedImageCard } from "./ImageCard";
 import AnswerMarkdown from "./AnswerMarkdown";
@@ -611,6 +612,9 @@ export default function AssistantPanel({
   const [hoveredHandle, setHoveredHandle] = useState<Handle | null>(null);
   const litHandle = floating.resizing ?? hoveredHandle;
 
+  // The page's "Try asking" questions (questions.ts), or the assistant's own.
+  const pageQuestions = useSyncExternalStore(questionStore.subscribe, questionStore.get, questionStore.get);
+  const chips = useMemo(() => chipsOf(pageQuestions), [pageQuestions]);
   const submit = (text: string) => {
     if ((!text.trim() && !attachments.length && !file) || loading) return;
     onSend(withQuote(quote, text), attachments, file);
@@ -833,7 +837,7 @@ export default function AssistantPanel({
             tryLabel={strings.ask_try}
           >
             <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} justifyContent="center">
-              {ASK_EXAMPLES.map((example) => (
+              {chips.map((example) => (
                 <Chip
                   key={example}
                   label={example}

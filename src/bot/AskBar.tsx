@@ -12,6 +12,8 @@ interface AskBarProps {
   placeholder: string;
   /** Phrases the field types in turn to catch the eye. */
   phrases: string[];
+  /** How long each phrase stays fully typed, in ms (questions.ts); the usual hold when left out. */
+  holds?: number[];
   /** The page area to centre over (the WordPress content area, or the viewport). */
   anchor: { left: number; width: number };
   onOpen: () => void;
@@ -28,8 +30,8 @@ const blink = keyframes`50% { opacity: 0; }`;
  * The "ask" field pinned to the bottom centre of the page; it types example problems and opens the assistant panel.
  * It can be dragged elsewhere (the spot is remembered); a click without moving still opens the panel.
  */
-export default function AskBar({ placeholder, phrases, anchor, onOpen, onMinimize, minimizeLabel, barRef }: AskBarProps) {
-  const { text, animated } = useTypewriter(phrases, true);
+export default function AskBar({ placeholder, phrases, holds, anchor, onOpen, onMinimize, minimizeLabel, barRef }: AskBarProps) {
+  const { text, animated } = useTypewriter(phrases, true, holds);
   const { dragging, transform, handlers } = useDragOffset("reinventwp-assistant-bar-offset", barRef);
 
   return (
