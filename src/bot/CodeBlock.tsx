@@ -1,11 +1,44 @@
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { Box, IconButton, Tooltip } from "@mui/material";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import strings from "../strings";
 import copyText from "./clipboard";
+import { highlight, languageOf, type TokenType } from "./highlight";
 
-/** A code block in an answer, with a copy button at the top right. */
+/** Syntax colours, after GitHub's light theme, readable on the block's grey. */
+const COLOURS: Record<TokenType, string> = {
+  comment: "#6A737D",
+  keyword: "#D73A49",
+  string: "#22863A",
+  literal: "#005CC5",
+  number: "#005CC5",
+  function: "#6F42C1",
+  property: "#D73A49",
+  tag: "#22863A",
+  attr: "#6F42C1",
+};
+const tokenColours = Object.fromEntries(Object.entries(COLOURS).map(([type, color]) => [`& .rwpbot-tk-${type}`, { color }]));
+
+/**
+ * react-markdown's <code className="language-tsx">…</code> with its text coloured, or the children as they are
+ * when the block names no language this knows.
+ */
+function Highlighted({ children }: { children: ReactNode }) {
+  const code = Children.toArray(children)[0];
+  const props = isValidElement<{ className?: string; children?: ReactNode }>(code) ? code.props : null;
+  const language = languageOf(props?.className);
+  const text = props && Children.toArray(props.children).every((part) => typeof part === "string") ? Children.toArray(props.children).join("") : null;
+  const tokens = useMemo(() => (text !== null && language ? highlight(text, language) : null), [text, language]);
+  if (!tokens) return <>{children}</>;
+  return (
+    <code className={props?.className}>
+      {tokens.map((token, index) => (token.type ? <span key={index} className={`rwpbot-tk-${token.type}`}>{token.text}</span> : token.text))}
+    </code>
+  );
+}
+
+/** A code block in an answer, coloured by its language, with a copy button at the top right. */
 export default function CodeBlock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
   const [result, setResult] = useState<"copied" | "failed" | null>(null);
@@ -35,8 +68,8 @@ export default function CodeBlock({ children }: { children: ReactNode }) {
 
   return (
     <Box sx={{ position: "relative", my: 1, "&:hover .rwpbot-copy, &:focus-within .rwpbot-copy": { opacity: 1 } }}>
-      <Box component="pre" ref={ref} sx={{ m: "0 !important", pr: "44px !important" }}>
-        {children}
+      <Box component="pre" ref={ref} sx={{ m: "0 !important", pr: "44px !important", ...tokenColours }}>
+        <Highlighted>{children}</Highlighted>
       </Box>
       <Tooltip title={label} open={result ? true : undefined}>
         <IconButton
