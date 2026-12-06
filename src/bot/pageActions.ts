@@ -29,7 +29,7 @@ export const PAGE_ACTION_TOOLS: AgentTool[] = [
   {
     name: "page/show",
     label: "Show on the page",
-    description: "Scroll a control of the open page into view and outline it, for 'where is…' questions. Never asks.",
+    description: "Scroll a control of the open page into view and outline it, for 'where is…' questions. Only for the very thing asked about: when that is on another page (the site title is under Settings › General), never show a field here that only has a similar label; say where it is instead. Never asks.",
     input_schema: { type: "object", properties: idInput, required: ["id"] },
     readonly: true,
     destructive: false,
@@ -929,19 +929,32 @@ export async function runPageAction(call: { id: string; name: string; input: Rec
   return { result: null, error: strings.page_refused };
 }
 
+/** Words that may stand right before a field's name in a question without being part of the name ("the tagline"). */
+const BEFORE_NAME = new Set(["the", "a", "an", "my", "our", "your", "this", "that", "its", "is", "are", "s", "wheres", "where", "change", "set", "edit", "update", "find", "see", "enter", "type", "fill", "and", "or"]);
+/** Words that may follow it ("the tagline field"). "of", "for" and "on" don't ("the title of my site" isn't "Title"), nor does "settings" ("my content settings" is a group of them, not the Content box). */
+const AFTER_NAME = new Set(["field", "fields", "box", "input", "setting", "option", "checkbox", "dropdown", "menu", "is", "are", "go", "goes", "located", "and", "or"]);
+
 /**
  * For "where is…" questions the model answered without page/show (run 3, case 66: "where do I change the tagline?"):
  * the field the question names by its label, so the hub can outline it. The longest label wins ("Site Title" over
  * "Title"); a label of under 3 letters, or one that isn't in the question as whole words, never counts.
+ *
+ * The label must be the whole name asked about, not the end or the start of a longer one: "where do I change the
+ * site title?" on the Dashboard doesn't mean Quick Draft's "Title" (first run, 2026-12-06), and neither does "the
+ * title of my site". So the word before it must be a small word ("the", "my", "change"…) and the word after it, if
+ * any, a word for a field ("field", "box", "setting"…).
  */
 export function namedControl(question: string, controls: PageControl[]): PageControl | null {
   if (!/\bwhere\b/i.test(question)) return null;
-  const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  const asked = words(question);
+  const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  // "on this page" and "here" say where to look, not what is asked about.
+  const asked = words(question.replace(/\b(on|in) (this|the) (page|screen)\b|\bhere\b|\bplease\b/gi, " "));
+  const names = (label: string[]) =>
+    asked.some((_, at) => label.every((word, index) => asked[at + index] === word) && (at === 0 || BEFORE_NAME.has(asked[at - 1])) && (at + label.length >= asked.length || AFTER_NAME.has(asked[at + label.length])));
   let best: PageControl | null = null;
   for (const control of controls) {
     const label = words(control.label);
-    if (!control.id || control.kind !== "field" || label.trim().length < 3 || !asked.includes(label)) continue;
+    if (!control.id || control.kind !== "field" || label.join(" ").length < 3 || !names(label)) continue;
     if (!best || control.label.length > best.label.length) best = control;
   }
   return best;

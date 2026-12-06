@@ -69,6 +69,9 @@ export interface BotAgentConfig {
   mode?: string;
 }
 
+/** A kind of tool the MCP settings switch on or off as a whole: Create, Change ("update") and Delete. */
+export type OffKind = "create" | "update" | "delete";
+
 /** A site tool from `GET bot/tools`: one WordPress ability. */
 export interface AgentTool {
   /** Ability name, e.g. "reinvent-media-cleanup/list-unused". */
@@ -81,6 +84,11 @@ export interface AgentTool {
   destructive: boolean;
   /** Switched off on AI Agent's MCP page (1.1.0): the admin is asked to turn it on before it runs. */
   off?: boolean;
+  /**
+   * Off because its kind is off in the MCP settings (`off_kind`, AI Agent after 1.1.0; a fresh install has Create,
+   * Change and Delete off): the Turn it on card says so and turns on Create or Change too. Delete has no card.
+   */
+  offKind?: OffKind;
   /**
    * AI Agent decides per call (1.1.0, `approval: "site"`): the call is tried first without approval; a read runs at
    * once with no card, a change comes back as needs_approval with the card's text in plain words.
@@ -129,6 +137,10 @@ export interface AgentStep {
   declined?: true;
   /** Declined on a "Turn it on" card ("Not now"), not on an Approve card: the model is told which button it was. */
   notNow?: true;
+  /** With `toolOff`: the MCP setting that keeps the tool off (Create, Change or Delete), named in the step's line. */
+  offKind?: OffKind;
+  /** With `toolOff`: the admin pressed Turn it on and the tool is still off (an AI Agent that can't switch its kind). */
+  stillOff?: true;
   /** AI Agent ran it without the Approve card (Auto): the step's line and where it can be undone. */
   auto?: { text: string; url?: string };
   /** A change AI Agent's journal can undo (approved or Auto): where its Undo is (AI Agent › MCP › Usage). */

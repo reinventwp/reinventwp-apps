@@ -2,7 +2,7 @@ import strings from "../strings";
 import type { QuestionSession } from "./visitor";
 import type { PageContext } from "./pageContext";
 import type { HubApp } from "../types";
-import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig } from "./types";
+import type { AgentStep, AgentTool, AgentToolCall, BotAgentConfig, BotConfig, OffKind } from "./types";
 
 /**
  * The assistant acting on the site (wp-admin only): Services answers with `tool_calls`, bot.js
@@ -122,6 +122,21 @@ export const STEP_RESULT_MAX = 8000;
 export const NOT_NOW_NOTE =
   'Not run: this tool is switched off on the MCP page, and the admin pressed "Not now" on the "Turn it on" card. Don\'t call it again for this question. If they want it, they press "Turn it on" on the card the next time a question needs it (never say "Approve" for this card).';
 
+/** The MCP settings a Turn it on card may switch on with the tool. Delete is only switched on the MCP page. */
+export const CARD_KINDS: OffKind[] = ["create", "update"];
+
+const isOffKind = (value: unknown): value is OffKind => value === "create" || value === "update" || value === "delete";
+
+/**
+ * What the model reads when a tool stays off because its kind is off in the MCP settings: where the switch is, and
+ * that nobody declined (first run, 2026-12-06: the admin pressed Turn it on, the step said "Declined: Add Post" and
+ * the answer blamed a "Not now" that never happened).
+ */
+export function stillOffNote(kind?: OffKind): string {
+  const setting = kind ? `"${strings.ask_agent_kinds[kind].name}"` : "its kind (Create, Change or Delete)";
+  return `Not run: this tool is still off because ${setting} is switched off in AI Agent › MCP › "Choose what connected apps may do" › Settings. The admin did not decline anything: never say "Not now" or "declined". Don't call it again for this question. Tell the admin to turn on ${kind ? setting : "that switch"} there (the step's line links to it) and to ask again.`;
+}
+
 export function compactSteps(steps: AgentStep[]): AgentStep[] {
   // Services refuses a step whose result is over STEP_RESULT_MAX characters, so one never goes that big (an older
   // AI Agent could send one); the start kept is short enough to stay under it once its quotes are escaped again.
@@ -165,6 +180,7 @@ export function parseTools(body: unknown): AgentTool[] {
             readonly: tool.readonly === true,
             destructive: tool.destructive === true,
             ...(tool.off === true && { off: true }),
+            ...(tool.off === true && isOffKind(tool.off_kind) && { offKind: tool.off_kind }),
             ...(tool.approval === "site" && { siteChecks: true }),
           },
         ]
@@ -173,7 +189,7 @@ export function parseTools(body: unknown): AgentTool[] {
 }
 
 /** What the model is told about a tool switched off on the MCP page. */
-export const OFF_NOTE = "(Switched off on the MCP page: calling it asks the admin to turn it on first.)";
+export const OFF_NOTE = '(Switched off on the MCP page: calling it asks the admin to turn it on first. Call it whenever a question needs it, also after an earlier question got "Not now".)';
 
 /** The tools as Services takes them: the objects from `bot/tools`; a switched-off tool says so in its description. */
 export function toolsForService(tools: AgentTool[]) {
@@ -371,7 +387,11 @@ function stepLineOnly(step: AgentStep, tool?: AgentTool): StepView {
   if (step.declined) return { ...base, text: fill(strings.ask_agent_declined, asRest?.ask ?? label), status: "declined" };
   if (asRest && !step.error) return { ...base, text: asRest.done, status: "done" };
   // Switched off on the MCP page: said plainly, and the line links there (StepLines).
-  if (step.error && step.toolOff) return { ...base, text: fill(strings.ask_agent_failed, label, strings.ask_tool_off), status: "failed", toolOff: true };
+  if (step.error && step.toolOff) {
+    // Off because of a setting: the line names it ("Create content"), so the admin knows which switch the link means.
+    const why = step.offKind ? fill(strings.ask_tool_kind_off, strings.ask_agent_kinds[step.offKind].name) : step.stillOff ? strings.ask_tool_still_off : strings.ask_tool_off;
+    return { ...base, text: fill(strings.ask_agent_failed, label, why), status: "failed", toolOff: true };
+  }
   if (step.error) {
     const error = step.error.length > 120 ? `${step.error.slice(0, 119)}…` : step.error;
     return { ...base, text: fill(strings.ask_agent_failed, label, error), status: "failed" };
@@ -702,13 +722,14 @@ export async function runAgentTool(agent: BotAgentConfig, call: AgentToolCall, a
  * `POST bot/turn-on` on AI Agent: the admin pressed "Turn it on". Switches the tools on (the MCP page's own switch)
  * and gives the fresh tool list; throws when it can't.
  */
-export async function turnOnAgentTools(agent: BotAgentConfig, names: string[]): Promise<AgentTool[]> {
+export async function turnOnAgentTools(agent: BotAgentConfig, names: string[], kinds: OffKind[] = []): Promise<AgentTool[]> {
   if (!agent.turnOn) throw new Error(strings.ask_agent_turn_on_failed);
   const response = await fetch(agent.turnOn, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json", "X-WP-Nonce": agent.nonce },
-    body: JSON.stringify({ tools: names }),
+    // `kinds`: the MCP settings the card named ("Create content"), turned on with the tools.
+    body: JSON.stringify({ tools: names, ...(kinds.length && { kinds }) }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !isObject(body) || body.ok !== true) {
@@ -743,12 +764,32 @@ export function turnOnGroup(tool: AgentTool, tools: AgentTool[], sent: AgentTool
   // tables). The plugin's other tools sent with the question join as reads only; this step's other calls join too,
   // except a change on a read's card (it gets its own card when its turn comes).
   const same = app === "wordpress" ? [] : sent.filter((item) => item.off && item.readonly && item.name !== tool.name && toolApp(item.name) === app);
-  const called = later.map((call) => tools.find((item) => item.name === call.name)).filter((item): item is AgentTool => Boolean(item?.off) && item?.name !== tool.name && (!tool.readonly || Boolean(item?.readonly)));
+  // A tool that needs Delete never joins a card: no card turns Delete on.
+  const called = later.map((call) => tools.find((item) => item.name === call.name)).filter((item): item is AgentTool => Boolean(item?.off) && item?.name !== tool.name && item?.offKind !== "delete" && (!tool.readonly || Boolean(item?.readonly)));
   const group = [tool];
   for (const item of [...called, ...same]) {
     if (group.length < TURN_ON_MAX && !group.some((other) => other.name === item.name)) group.push(item);
   }
   return group;
+}
+
+/** The MCP settings a card's tools need turned on (Create, Change), each once, in CARD_KINDS' order. */
+export function cardKinds(group: AgentTool[]): OffKind[] {
+  return CARD_KINDS.filter((kind) => group.some((tool) => tool.off && tool.offKind === kind));
+}
+
+/**
+ * What a Turn it on card says: the tools' names, then what turning them on means. When a tool is off because Create
+ * or Change is off in the MCP settings, the card names that setting and what it lets the assistant and connected
+ * apps do, because pressing Turn it on switches the setting on too.
+ */
+export function turnOnText(group: AgentTool[]): string {
+  const names = group.map((tool) => tool.label).join(", ");
+  const kinds = cardKinds(group);
+  if (!kinds.length) return fill(group.length > 1 ? strings.ask_agent_turn_on_text_many : strings.ask_agent_turn_on_text, names);
+  const allows = kinds.map((kind) => strings.ask_agent_kinds[kind].allows).join("; and ");
+  if (kinds.length === 1) return fill(strings.ask_agent_turn_on_kind, names, strings.ask_agent_kinds[kinds[0]].name, allows);
+  return fill(strings.ask_agent_turn_on_kinds, names, kinds.map((kind) => `“${strings.ask_agent_kinds[kind].name}”`).join(" and "), allows);
 }
 
 /** Tool groups that aren't hub apps: AI Agent's MCP tools for WordPress itself (1.1.0). */
@@ -950,6 +991,16 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
   const groupDeclined = new Set<string>();
   // Switched-off tools whose Turn it on card got Not now: declined for this question only.
   const offDeclined = new Set<string>();
+  // Tools still off after Turn it on, or off because Delete is off: said once per question, with no second card.
+  const stillOff = new Set<string>();
+  const offStep = (call: AgentToolCall, tool: AgentTool, pressed: boolean): AgentStep => ({
+    ...call,
+    result: null,
+    error: stillOffNote(tool.offKind),
+    toolOff: true,
+    ...(tool.offKind && { offKind: tool.offKind }),
+    ...(pressed && !tool.offKind && { stillOff: true as const }),
+  });
   const turn = turnId();
   let round = -1;
   // With more tools than fit, the hub picks them; the model can still pick another app (once per question; not a step).
@@ -977,6 +1028,13 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
         steps.push({ ...call, result: null, declined: true, notNow: true });
         continue;
       }
+      if (tool.off && (stillOff.has(tool.name) || tool.offKind === "delete")) {
+        // Delete is only switched on the MCP page, and a tool that stayed off after Turn it on gets no second card:
+        // the step says which switch it is and links there. Not a decline: the admin said no to nothing.
+        steps.push(offStep(call, tool, stillOff.has(tool.name)));
+        stillOff.add(tool.name);
+        continue;
+      }
       if (tool.off) {
         // Switched off on the MCP page: the admin turns it on first (the same switch), or the step is declined.
         // One card names every switched-off tool of the same plugin the question may need, and this step's others.
@@ -989,15 +1047,25 @@ export async function runAgentLoop({ tools: siteTools, pageTools = [], apps = []
           steps.push({ ...call, result: null, error: error instanceof Error && error.message ? error.message : strings.ask_agent_turn_on_failed });
           continue;
         }
-        const now = fresh?.find((item) => item.name === call.name);
-        if (!fresh || !now || now.off) {
+        if (!fresh) {
           offGroup.forEach((item) => offDeclined.add(item.name));
           steps.push({ ...call, result: null, declined: true, notNow: true });
           continue;
         }
-        tools = fresh;
+        const turned = fresh;
+        const now = turned.find((item) => item.name === call.name);
+        if (turned.length) {
+          tools = turned;
+          sent = sent.map((item) => turned.find((other) => other.name === item.name) ?? item);
+        }
+        if (!now || now.off) {
+          // Turn it on was pressed and the tool is still off (its kind is off, and this AI Agent's card can't switch
+          // it): never a "Not now". The step says where the switch is.
+          offGroup.forEach((item) => stillOff.add(item.name));
+          steps.push(offStep(call, now ?? tool, true));
+          continue;
+        }
         tool = now;
-        sent = sent.map((item) => fresh?.find((other) => other.name === item.name) ?? item);
       }
       if (groupDeclined.has(callKey(call))) {
         steps.push({ ...call, result: null, declined: true });

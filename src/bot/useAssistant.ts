@@ -20,6 +20,8 @@ import {
   mergeRepeats,
   turnId,
   turnOnAgentTools,
+  turnOnText,
+  cardKinds,
   stepLine,
   UNDO_TOOL,
   undoCardText,
@@ -697,11 +699,12 @@ export default function useAssistant(config: BotConfig, errorText: string, apps:
               const named = group.length ? group : [tool];
               const yes = await waiting(new Promise<boolean>((resolve) => {
                 approvalRef.current = resolve;
-                const text = (named.length > 1 ? strings.ask_agent_turn_on_text_many : strings.ask_agent_turn_on_text).replace("%s", named.map((item) => item.label).join(", "));
+                const text = turnOnText(named);
                 setMessages((current) => patchWorking(current, { approval: { id: call.id, text, kind: "turn_on" } }));
               }));
               if (!yes || !agent) return null;
-              const fresh = await turnOnAgentTools(agent, named.map((item) => item.name));
+              // The settings the card named (Create, Change) are switched on with the tools.
+              const fresh = await turnOnAgentTools(agent, named.map((item) => item.name), cardKinds(named));
               // The next question starts from the new switches too.
               agentTools = Promise.resolve(fresh.length ? fresh : null);
               return fresh;
