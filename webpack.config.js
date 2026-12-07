@@ -1,4 +1,5 @@
 const path = require("path");
+const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 
@@ -30,7 +31,15 @@ module.exports = (_env, argv) => {
       rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: "ts-loader" }],
     },
     resolve: { extensions: [".ts", ".tsx", ".js"] },
-    plugins: isDev ? [new HtmlWebpackPlugin({ template: path.resolve(__dirname, "dev/index.html") })] : [],
+    plugins: [
+      // drei's HDR presets (useEnvironment, environment-assets) point at raw.githack.com; the hero never uses them,
+      // so a local stand-in keeps that address out of hub-3d.js (WordPress.org review, #1248).
+      new webpack.NormalModuleReplacementPlugin(
+        /@react-three[\\/]drei[\\/](core[\\/]useEnvironment|helpers[\\/]environment-assets)\.js$/,
+        path.resolve(__dirname, "src/hero/three/dreiNoPresets.js"),
+      ),
+      ...(isDev ? [new HtmlWebpackPlugin({ template: path.resolve(__dirname, "dev/index.html") })] : []),
+    ],
     devServer: {
       port: 3017,
       // Local only (task #623): never reachable from the Wi-Fi.
