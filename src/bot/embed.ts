@@ -22,6 +22,10 @@
  *                                                      // (e.g. read and change its settings); returns an unregister function
  *   window.reinventwpBotApi.setQuestions(questions)    // the questions that fit the page now (questions.ts): "Try asking"
  *                                                      // chips and the minimized bar's lines; [] gives back the defaults
+ *   window.reinventwpBotApi.canAsk()                   // true when the floating assistant can be opened on this page now
+ *   window.reinventwpBotApi.ask(question?)             // opens the floating chat, with the question in the field ready to
+ *                                                      // send (nothing is sent); false when it can't open here. A plugin's
+ *                                                      // "Ask the assistant" button uses it.
  *
  * bot.js may load before or after the host app, so it also fires "reinventwp-bot:ready" on window
  * once the API exists. After a host has mounted once, the floating ask bar stays hidden on that page (unless it
@@ -61,6 +65,8 @@ export interface BotEmbedApi {
   openSettings: () => void;
   registerPage: (page: BotPage) => () => void;
   setQuestions: (questions: BotQuestion[]) => void;
+  canAsk: () => boolean;
+  ask: (question?: string) => boolean;
 }
 
 declare global {
@@ -92,6 +98,12 @@ const newChatListeners = new Set<Listener>();
 const loadListeners = new Set<(messages: unknown[]) => void>();
 const changeListeners = new Set<(change: BotEmbedChange) => void>();
 const settingsListeners = new Set<Listener>();
+/** The floating chat, waiting for a question a page hands over (ask). */
+const askListeners = new Set<(question: string) => void>();
+/** True while the floating assistant shows on this page and can be opened (Bot sets it). */
+let askable = false;
+/** The longest question a page may put in the field. */
+const MAX_ASK_LENGTH = 2000;
 /** Admin pages open now that gave the assistant tools. */
 const pages = new Set<BotPage>();
 
@@ -118,6 +130,16 @@ export const embedStore = {
   /** The tools the open admin pages give the assistant (names already carry the plugin's slug). */
   pageTools(): PageTool[] {
     return Array.from(pages).flatMap((page) => page.tools);
+  },
+  /** Bot says whether the floating assistant can be opened here now (shown on this page, service on, no host). */
+  setAskable(value: boolean) {
+    askable = value;
+  },
+  onAsk(listener: (question: string) => void) {
+    askListeners.add(listener);
+    return () => {
+      askListeners.delete(listener);
+    };
   },
   onOpenSettings(listener: Listener) {
     settingsListeners.add(listener);
@@ -196,6 +218,15 @@ export function installEmbedApi(): void {
     },
     setQuestions(questions) {
       questionStore.set(questions);
+    },
+    canAsk() {
+      return askable && askListeners.size > 0;
+    },
+    ask(question) {
+      if (!askable || askListeners.size === 0) return false;
+      const text = typeof question === "string" ? question.trim().slice(0, MAX_ASK_LENGTH) : "";
+      askListeners.forEach((listener) => listener(text));
+      return true;
     },
     registerPage(page) {
       // Only well-formed tools, named "<plugin>/<action>" like WordPress abilities, and only for this plugin.

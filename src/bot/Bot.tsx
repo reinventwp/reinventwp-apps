@@ -122,6 +122,20 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // The page moves in by exactly the panel's width: wp-admin's own 20px right margin is the gap (operator, 12-06: an
   // extra 20px here made a double gap).
   useShift(config.shift, !hosted && open && panelMode === "beside", besideWidth.width, resizingBeside);
+  // A plugin's "Ask the assistant" button (embed.ts ask): the floating chat opens with its question in the field.
+  const canBeAsked = available && !host;
+  useEffect(() => {
+    embedStore.setAskable(canBeAsked);
+    return () => embedStore.setAskable(false);
+  }, [canBeAsked]);
+  useEffect(
+    () =>
+      embedStore.onAsk((question) => {
+        setPrefill(question);
+        setAsking(true);
+      }),
+    [setAsking],
+  );
   useEffect(() => embedStore.onNewChat(assistant.reset), [assistant.reset]);
   useEffect(() => embedStore.onLoad((saved) => assistant.loadSaved(saved as ChatMessage[])), [assistant.loadSaved]);
   useEffect(() => embedStore.onOpenChat((id) => void assistant.openChat(id)), [assistant.openChat]);

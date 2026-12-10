@@ -509,6 +509,11 @@ export default function AssistantPanel({
   initialDraft = "",
 }: AssistantPanelProps) {
   const [draft, setDraft] = useState(initialDraft);
+  // A question a page hands over while the panel is already open (embed.ts ask) goes into the field, unless the
+  // admin is writing something.
+  useEffect(() => {
+    if (initialDraft) setDraft((current) => (current.trim() ? current : initialDraft));
+  }, [initialDraft]);
   const last = messages[messages.length - 1];
   const now = useNow();
   const inputRef = useRef<HTMLTextAreaElement>(null);

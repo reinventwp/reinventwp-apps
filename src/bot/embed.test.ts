@@ -8,6 +8,30 @@ beforeAll(() => {
 });
 
 describe("embed API for host pages", () => {
+  it("opens the floating chat with a page's question only while the assistant can be opened", () => {
+    const api = window.reinventwpBotApi!;
+    const asked: string[] = [];
+    // No chat yet (bot.js is still starting, or the assistant is hidden on this page).
+    expect(api.canAsk()).toBe(false);
+    expect(api.ask("Why is there no sound?")).toBe(false);
+    const stop = embedStore.onAsk((question) => asked.push(question));
+    // The chat listens, but the assistant can't be opened here (off for this page, or the service is down).
+    expect(api.canAsk()).toBe(false);
+    expect(api.ask("Why is there no sound?")).toBe(false);
+    embedStore.setAskable(true);
+    expect(api.canAsk()).toBe(true);
+    expect(api.ask("  Why is there no sound?  ")).toBe(true);
+    // No question: the chat opens with an empty field.
+    expect(api.ask()).toBe(true);
+    expect(api.ask("x".repeat(5000))).toBe(true);
+    expect(asked[0]).toBe("Why is there no sound?");
+    expect(asked[1]).toBe("");
+    expect(asked[2]).toHaveLength(2000);
+    stop();
+    embedStore.setAskable(false);
+    expect(api.canAsk()).toBe(false);
+  });
+
   it("hands a conversation loaded before the chat subscribed to it, and a read-only host only while mounted", () => {
     const api = window.reinventwpBotApi!;
     const host = {} as HTMLElement;
