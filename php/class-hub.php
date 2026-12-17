@@ -177,8 +177,8 @@ class {{CLASS}} {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A one-off lookup of option names around one activation.
 		return (array) $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s',
-				$wpdb->options,
+				// The core options table by name: %i needs WordPress 6.2, and some plugins still support 5.9.
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
 				'%' . $wpdb->esc_like( '_do_activation_redirect' ),
 				$wpdb->esc_like( '_transient_fs_' ) . '%' . $wpdb->esc_like( '_activated' )
 			)
