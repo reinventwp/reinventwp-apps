@@ -342,6 +342,7 @@ export default function App({ data }: { data: HubData }) {
             </Stack>
           </Stack>
 
+          {/* Intentional (operator, 23 Dec 2026): the Suite Pass offer also shows when every plugin on the site is free. */}
           {showSuite && (
             <Box {...rise(0.08)} component={motion.div} sx={{ mt: 3 }}>
               <SuitePassCard />
