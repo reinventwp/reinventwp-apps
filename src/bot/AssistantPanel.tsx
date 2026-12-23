@@ -523,8 +523,8 @@ export default function AssistantPanel({
     // In a spot of a page the field takes the focus without the page jumping to it.
     const input = inputRef.current;
     input?.focus({ preventScroll: inline });
-    // A question brought from the bar or balloon: the caret goes after it, ready to send or add to.
-    input?.setSelectionRange(input.value.length, input.value.length);
+    // A question brought from the bar or balloon is selected: Return sends it, typing replaces it.
+    input?.select();
   }, [inline]);
 
   useEffect(() => {
