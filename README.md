@@ -21,7 +21,7 @@ The **Reinvent WP → Dashboard** page, shared by every WordPress.org-approved R
 | `php/class-hub.php` | Hub class template: `{{CLASS}}`, `{{TEXT_DOMAIN}}`, `{{PACKAGE}}` are filled per plugin. |
 | `scripts/copy-into.sh` | Writes one plugin's hub class from the template and its `public/hub/` (`reinventwp-apps.js`, `bot.js`, `hub-3d.js`) from `build/`. It never builds. |
 | `scripts/sync-published.sh` | The last step of `npm run build`: asks the Company Dashboard (`localhost:3014/api/products`) which plugins are published and runs `copy-into.sh` for each one that already has a hub 2.x class. Dashboard not running: it copies nothing and says so; the build still succeeds. `SKIP_PLUGIN_SYNC=1` skips it. |
-| `scripts/install-into.sh` | The release step for one plugin: type-checks, tests and builds, runs `copy-into.sh`, then adds the readable source in `source/dashboard/`. The check and build run once per source state: `build/.verified` marks a build that passed, and it is reused while nothing in `src/`, `package.json`, `package-lock.json`, `tsconfig.json` or `webpack.config.js` is newer. `FORCE_BUILD=1` rebuilds anyway. It is also the first install into a newly approved plugin. |
+| `scripts/install-into.sh` | The release step for one plugin: type-checks, tests and builds, runs `copy-into.sh`, then adds the readable source in `source/dashboard/`. The check and build run once per source state: `build/.verified` marks a build that passed, and it is reused while nothing in `src/`, `package.json`, `package-lock.json`, `tsconfig.json` or `rspack.config.js` is newer. `FORCE_BUILD=1` rebuilds anyway. It is also the first install into a newly approved plugin. |
 
 ## Develop with live reload
 

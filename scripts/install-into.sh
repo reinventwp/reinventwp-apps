@@ -22,7 +22,7 @@ fi
 # build/.verified is written after all three pass. The build is reused while nothing it is made from is newer than
 # that file; FORCE_BUILD=1 rebuilds anyway.
 STAMP="build/.verified"
-INPUTS="src package.json package-lock.json tsconfig.json webpack.config.js"
+INPUTS="src package.json package-lock.json tsconfig.json rspack.config.js"
 fresh_build() {
   [ -z "$FORCE_BUILD" ] && [ -f "$STAMP" ] || return 1
   for file in reinventwp-apps.js bot.js hub-3d.js; do
@@ -49,6 +49,6 @@ fi
 rm -rf "$PLUGIN_DIR/source/dashboard"
 mkdir -p "$PLUGIN_DIR/source/dashboard"
 rsync -a --exclude "*.test.ts" --exclude ".DS_Store" src/ "$PLUGIN_DIR/source/dashboard/src/"
-cp package.json tsconfig.json webpack.config.js "$PLUGIN_DIR/source/dashboard/"
+cp package.json tsconfig.json rspack.config.js "$PLUGIN_DIR/source/dashboard/"
 
 echo "✅ Reinvent WP Apps $(node -p "require('./package.json').version") installed into $PLUGIN_DIR"

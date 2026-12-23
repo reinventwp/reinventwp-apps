@@ -4,25 +4,23 @@
   "description": "The shared \"Reinvent WP Apps\" admin page, copied into each WordPress.org-approved Reinvent WP plugin.",
   "private": true,
   "scripts": {
-    "dev": "./scripts/dev-data.sh && webpack serve --mode development",
+    "dev": "./scripts/dev-data.sh && bun scripts/bun-dev.ts",
     "dev:data": "./scripts/dev-data.sh",
-    "build": "webpack --mode production && ./scripts/copy-bot-to-website.sh && ./scripts/sync-published.sh",
+    "build": "npm run type && npm run build:rspack && ./scripts/copy-bot-to-website.sh && ./scripts/sync-published.sh",
+    "build:rspack": "rspack build -c rspack.config.js",
     "install-into": "./scripts/install-into.sh",
     "type": "tsc -p tsconfig.json --noEmit",
     "test": "vitest --run"
   },
   "devDependencies": {
+    "@rspack/cli": "^2.3.7",
+    "@rspack/core": "^2.3.7",
+    "@types/node": "^25.9.13",
     "@types/react": "19",
     "@types/react-dom": "19",
     "@types/three": "^0.182.0",
-    "html-webpack-plugin": "^5.6.8",
-    "terser-webpack-plugin": "^5.3.14",
-    "ts-loader": "^9.5.2",
     "typescript": "^5.8.3",
-    "vitest": "^4.0.14",
-    "webpack": "^5.99.7",
-    "webpack-cli": "^6.0.1",
-    "webpack-dev-server": "^6.1.0"
+    "vitest": "^4.0.14"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

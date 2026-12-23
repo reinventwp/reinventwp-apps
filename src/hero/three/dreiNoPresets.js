@@ -1,5 +1,5 @@
 /**
- * Stand-in for drei's useEnvironment and its preset list (webpack.config.js swaps them in).
+ * Stand-in for drei's useEnvironment and its preset list (rspack.config.js swaps them in).
  *
  * drei's versions load HDR presets from raw.githack.com. The 3D hero lights its scene with
  * Lightformers only and never asks for a preset or file, so nothing here runs. Swapping the
