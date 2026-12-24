@@ -4,7 +4,7 @@ import strings from "./strings";
 import { NEUTRAL_BORDER } from "./theme";
 
 /*
- * The dashboard's second column: the site's front desk. The assistant (bot.js, a separate bundle) draws its chat
+ * The dashboard's second column on a wide page: the site's front desk. The assistant (bot.js, a separate bundle) draws its chat
  * into this spot through its page API, so the chat is the same code as the floating one, with its own header once
  * a chat has started. The spot asks it to wait behind "Start chatting": opening the dashboard sends nothing to
  * Reinvent WP Services.
@@ -41,7 +41,7 @@ export default function Receptionist() {
   const api = useBotApi();
   const spot = useRef<HTMLDivElement>(null);
 
-  // The chat lives in the spot while the spot is on screen; scrolled away (narrow screens), it floats as usual.
+  // The chat lives in the spot while the spot is on screen, and floats as usual without it.
   useEffect(() => {
     const element = spot.current;
     if (!api || !element) return undefined;

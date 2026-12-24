@@ -1,9 +1,9 @@
 import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import { Box, Chip, CircularProgress, GlobalStyles, IconButton, Link, Stack, type Theme, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import { Box, Chip, CircularProgress, GlobalStyles, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import AppCard from "./AppCard";
 import SuitePassBadge from "./SuitePassBadge";
 import { announceApp, UpdateAppContext } from "./appSwitch";
@@ -152,6 +152,23 @@ function useNoticesAbove(): boolean {
   return above;
 }
 
+/** From this much room on, the front desk fits beside two columns of cards (300 + 16 + 300, a gap of 24, and the desk's own 300). */
+const DESK_BESIDE_FROM = 940;
+
+/** Whether an element has room for the front desk beside the lists. Its own width counts, not the window's: wp-admin's menu can be open or folded. */
+function useDeskBeside(element: HTMLElement | null): boolean {
+  const [beside, setBeside] = useState(false);
+  useLayoutEffect(() => {
+    if (!element) return undefined;
+    const measure = () => setBeside(element.offsetWidth >= DESK_BESIDE_FROM);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return beside;
+}
+
 /** The front desk is never shorter than this, even when what is above it leaves less room. */
 const DESK_MIN_HEIGHT = 440;
 /** The gap the front desk keeps to the window's bottom, and to wp-admin's bar once it sticks. */
@@ -161,19 +178,13 @@ const DESK_GAP = 20;
  * The second column: it sticks under wp-admin's bar while the lists scroll, and its bottom edge stays on screen
  * from the first moment. Its height is the room between its top and the window's bottom, so when a promo above
  * pushes it down it starts shorter and grows as the page scrolls, and the chat's field is never below the fold.
- * Stacked (narrow windows) it is a block of a fixed height between the summary and the lists.
  */
 function DeskColumn({ entrance, children }: { entrance: boolean; children: ReactNode }) {
-  const wide = useMediaQuery((current: Theme) => current.breakpoints.up("lg"));
   const column = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const element = column.current;
     if (!element) return undefined;
-    if (!wide) {
-      element.style.removeProperty("height");
-      return undefined;
-    }
     let frame = 0;
     const fit = () => {
       frame = 0;
@@ -195,7 +206,7 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
       window.removeEventListener("resize", ask);
       above.disconnect();
     };
-  }, [wide]);
+  }, []);
 
   return (
     <Box
@@ -205,9 +216,9 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
       ref={column}
       sx={{
         gridArea: "desk",
-        height: "min(74vh, 620px)",
-        position: { lg: "sticky" },
-        top: { lg: `calc(${ADMIN_BAR} + ${DESK_GAP}px)` },
+        minHeight: DESK_MIN_HEIGHT,
+        position: "sticky",
+        top: `calc(${ADMIN_BAR} + ${DESK_GAP}px)`,
       }}
       transition={{ delay: 0.3, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
     >
@@ -220,8 +231,8 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
  * The "Reinvent WP Apps" page, in two acts like a game: the intro (the homepage's 3D story and headline), then the
  * dashboard, one sharp section panel (reinventwp.com design system). The dashboard has the title, the Suite Pass
  * offer (sites without a paid licence only), and two columns: the summary and the app lists (the "Must have" apps,
- * the rest of the catalog with category chips, the site's own apps), and beside them the front desk, the assistant
- * drawn into the page. The intro plays once per browser tab (welcome.ts).
+ * the rest of the catalog with category chips, the site's own apps), and beside them, when there is room, the front
+ * desk, the assistant drawn into the page. The intro plays once per browser tab (welcome.ts).
  */
 export default function App({ data }: { data: HubData }) {
   // Activate and Deactivate change a card in place (appSwitch.ts).
@@ -238,7 +249,8 @@ export default function App({ data }: { data: HubData }) {
   const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search, browser.session()) ? "intro" : "dashboard"));
   /** The dashboard was reached through the intro on this load, so it makes an entrance. */
   const [arrived, setArrived] = useState(false);
-  const withDesk = hasAssistant();
+  const [columns, setColumns] = useState<HTMLElement | null>(null);
+  const withDesk = useDeskBeside(columns) && hasAssistant();
 
   // After a refresh or an asked-for intro, drop the parameters from the address bar so reloading doesn't repeat them.
   useEffect(() => {
@@ -350,17 +362,19 @@ export default function App({ data }: { data: HubData }) {
           )}
 
           {/*
-            Two columns from a wide window on: the summary and the app lists, and the front desk beside them, which
-            stays on screen while the lists scroll. Narrower, they stack: summary, front desk, lists.
+            Two columns when there is room (DESK_BESIDE_FROM): the summary and the app lists, and the front desk beside
+            them, which stays on screen while the lists scroll. Narrower, there is no front desk: the assistant floats as
+            on every other page.
           */}
           <Box
+            ref={setColumns}
             sx={{
               alignItems: "start",
               columnGap: 3,
               display: "grid",
-              gridTemplateAreas: { xs: '"summary" "desk" "lists"', lg: withDesk ? '"summary desk" "lists desk"' : '"summary" "lists"' },
-              gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: withDesk ? "minmax(0, 1fr) clamp(340px, 30%, 420px)" : "minmax(0, 1fr)" },
-              gridTemplateRows: { lg: "auto 1fr" },
+              gridTemplateAreas: withDesk ? '"summary desk" "lists desk"' : '"summary" "lists"',
+              gridTemplateColumns: withDesk ? "minmax(0, 1fr) clamp(300px, 31%, 420px)" : "minmax(0, 1fr)",
+              gridTemplateRows: withDesk ? "auto 1fr" : undefined,
               mt: 3,
               rowGap: 4,
             }}
