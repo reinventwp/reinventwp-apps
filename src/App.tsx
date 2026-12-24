@@ -11,6 +11,7 @@ import Intro from "./Intro";
 import Receptionist, { hasAssistant } from "./Receptionist";
 import Summary from "./Summary";
 import SuitePassCard from "./suite/SuitePassCard";
+import { suiteVariables } from "./suite/suiteTone";
 import hubApps from "./apps";
 import strings from "./strings";
 import { LiquidGlass } from "./sun/glass";
@@ -24,7 +25,7 @@ import type { HubApp, HubData } from "./types";
 import { browser, playsIntro, rememberIntro } from "./welcome";
 
 /** The colours of both sets, and the page around the hub: the sky instead of wp-admin's grey, on this page only. */
-const LIGHT = <GlobalStyles styles={[colorVariables, pageStyles]} />;
+const LIGHT = <GlobalStyles styles={[colorVariables, suiteVariables, pageStyles]} />;
 
 /** Reinvent WP's home page, behind "by Reinvent WP". */
 const SITE_URL = "https://reinventwp.com/";

@@ -1,4 +1,4 @@
-// Copied from reinventwp-next src/content/pages/suite/SuiteHeroStory.tsx (the /suite page); keep the two in step.
+// Copied from reinventwp-next src/content/pages/suite/SuiteHeroStory.tsx (the /suite page); keep the two in step, except the colours (suiteTone.ts).
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
@@ -36,8 +36,8 @@ function ProBadge({ pop = false }: { pop?: boolean }) {
             animate={pop ? { scale: [0.4, 1.15, 1], opacity: [0, 1, 1] } : undefined}
             component={motion.span}
             sx={{
-                bgcolor: color.goldDeep,
-                color: '#FFFFFF',
+                bgcolor: color.fill,
+                color: color.onFill,
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: '0.06em',
@@ -122,7 +122,7 @@ function NextSlot({ pulsing }: { pulsing: boolean }) {
             >
                 <AddRoundedIcon />
             </Box>
-            <Typography sx={{ color: 'text.secondary', fontSize: 13, fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>Next PRO plugin</Typography>
+            <Typography sx={{ color: color.brownSoft, fontSize: 13, fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>Next PRO plugin</Typography>
         </Stack>
     )
 }
@@ -162,7 +162,7 @@ export default function SuiteHeroStory() {
             <Box
                 animate={running && beat === 'join' ? { boxShadow: ['0 0 0 0 rgba(184,134,46,0.45)', '0 0 0 14px rgba(184,134,46,0)'] } : undefined}
                 component={motion.div}
-                sx={{ background: gradient.pass, color: color.cream, px: 3.5, py: 3, width: '100%' }}
+                sx={{ background: gradient.pass, border: `1px solid ${color.line}`, boxSizing: 'border-box', color: color.cream, px: 3.5, py: 3, width: '100%' }}
                 transition={{ duration: 0.9, ease: 'easeOut' }}
             >
                 <Typography sx={{ color: color.goldBright, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>

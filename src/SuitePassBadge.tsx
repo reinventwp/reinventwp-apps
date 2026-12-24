@@ -7,7 +7,7 @@ import type { SuitePass } from "./types";
 
 /**
  * "Suite Pass · Active until …" next to the page title, for a site with a Suite Pass, in the Suite's own tone (the
- * Suite Pass card and reinventwp.com/suite: cream glow, gold line, deep brown text). An ended pass keeps the tone but
+ * Suite Pass card and reinventwp.com/suite: cream glow, gold line, deep brown text; bronze and cream after dark). An ended pass keeps the tone but
  * goes quieter.
  */
 export default function SuitePassBadge({ pass }: { pass: SuitePass }) {
@@ -25,7 +25,7 @@ export default function SuitePassBadge({ pass }: { pass: SuitePass }) {
           py: 0.375,
           borderRadius: 999,
           border: `1px solid ${pass.expired ? color.line : color.lineStrong}`,
-          background: pass.expired ? color.cream : gradient.band,
+          background: pass.expired ? color.paper : gradient.band,
           fontSize: "0.8rem",
           lineHeight: 1.4,
           whiteSpace: "nowrap",

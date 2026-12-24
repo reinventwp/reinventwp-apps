@@ -2,6 +2,7 @@ import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Box, Button, Typography } from "@mui/material";
 import hubApps from "../apps";
 import strings from "../strings";
+import { tokens } from "../sun/tokens";
 import SilkBackdrop from "./SilkBackdrop";
 import SuiteHeroStory from "./SuiteHeroStory";
 import suiteTone from "./suiteTone";
@@ -12,7 +13,7 @@ const SUITE_URL = "https://reinventwp.com/suite";
 /**
  * The Suite Pass offer, laid out like the /suite page's hero: the headline and one button on the left, the looping
  * story (a new PRO plugin joins the pass, the price stays) on frosted glass on the right, over the silk waves that
- * follow the pointer. Shown only on sites without a paid licence.
+ * follow the pointer. The light of the hour lies on the silk, which turns to bronze after dark. Shown only on sites without a paid licence.
  */
 export default function SuitePassCard() {
   const { color } = suiteTone;
@@ -24,6 +25,7 @@ export default function SuitePassCard() {
         alignItems: "center",
         border: `1px solid ${color.line}`,
         borderRadius: 2,
+        boxShadow: tokens.sun.shadow,
         display: "grid",
         gap: { xs: 3, md: 4 },
         gridTemplateColumns: { xs: "1fr", md: "minmax(0, 7fr) minmax(0, 5fr)" },
@@ -33,12 +35,14 @@ export default function SuitePassCard() {
         position: "relative",
       }}
     >
-      <Box sx={{ inset: 0, position: "absolute", zIndex: -1 }}>
+      <Box sx={{ borderRadius: "inherit", inset: 0, position: "absolute", zIndex: -1 }}>
         <SilkBackdrop />
+        <Box sx={{ backgroundColor: color.shade, inset: 0, mixBlendMode: "multiply", position: "absolute" }} />
+        <Box sx={{ backgroundAttachment: "fixed", backgroundImage: tokens.sun.pool, borderRadius: "inherit", boxShadow: tokens.sun.rim, inset: 0, position: "absolute" }} />
       </Box>
 
       <Box sx={{ minWidth: 0 }}>
-        <Typography component="p" sx={{ color: color.goldDeep, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+        <Typography component="p" sx={{ color: color.eyebrow, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
           {strings.suite_eyebrow}
         </Typography>
         <Typography
@@ -58,7 +62,7 @@ export default function SuitePassCard() {
           target="_blank"
           rel="noopener"
           endIcon={<ArrowForwardRoundedIcon />}
-          sx={{ bgcolor: color.goldDeep, color: "#FFFFFF", fontWeight: 700, mt: 3, px: 4, "&:hover, &:focus, &:active": { bgcolor: "#6F4E12", color: "#FFFFFF" } }}
+          sx={{ ...suiteTone.button, fontWeight: 700, mt: 3, px: 4 }}
         >
           {strings.suite_cta}
         </Button>
@@ -68,8 +72,8 @@ export default function SuitePassCard() {
       <Box
         sx={{
           backdropFilter: "blur(18px) saturate(1.15)",
-          bgcolor: "rgba(255, 251, 244, 0.6)",
-          border: "1px solid rgba(255, 255, 255, 0.7)",
+          bgcolor: color.glass,
+          border: `1px solid ${color.glassEdge}`,
           boxShadow: "0 24px 60px rgba(61, 42, 20, 0.18)",
           px: { xs: 2.5, md: 4 },
           py: { xs: 3, md: 4 },
