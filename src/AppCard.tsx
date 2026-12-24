@@ -1,13 +1,15 @@
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { Box, Button, Chip, Link, Stack, Typography } from "@mui/material";
+import { ThemeProvider } from "@mui/material/styles";
 import { useContext, useState, type ComponentType, type MouseEvent } from "react";
 import hubApps from "./apps";
 import { switchApp, UpdateAppContext } from "./appSwitch";
 import FluidFill from "./bot/FluidFill";
 import { SoulBackdrop } from "./bot/SoulIntro";
 import appStories from "./story";
-import { NEUTRAL_BORDER } from "./theme";
+import { hubThemes } from "./sun/theme";
+import { alwaysLight, surface } from "./sun/tokens";
 import strings from "./strings";
 import type { HubApp } from "./types";
 
@@ -17,7 +19,8 @@ interface AppCardProps {
 
 /**
  * The two flagship cards stand out from the rest (operator, 12-05): Text to Speech sits on the fluid gradient (clear,
- * with a light veil only, operator 12-05) and AI Agent on its welcome scene (lights, sparks, DNA).
+ * with a light veil only, operator 12-05) and AI Agent on its welcome scene (lights, sparks, DNA). Both scenes are
+ * bright, so these cards keep the light set of colours after dark.
  */
 const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
   "natural-text-to-speech": () => (
@@ -56,7 +59,7 @@ export default function AppCard({ app }: AppCardProps) {
   const Background = CARD_BACKGROUND[app.slug];
   const quietText = ON_COLOUR.has(app.slug) ? "#1E293B" : "text.secondary";
 
-  return (
+  const card = (
     <Box
       component="article"
       sx={{
@@ -65,13 +68,12 @@ export default function AppCard({ app }: AppCardProps) {
         gap: 2,
         p: 3,
         borderRadius: 2,
-        border: NEUTRAL_BORDER,
-        backgroundColor: "#FFFFFF",
+        ...surface,
         transition: "border-color 0.2s ease",
         "&:hover": { borderColor: "primary.main" },
         "@media (prefers-reduced-motion: reduce)": { transition: "none" },
         // A flagship card's background sits behind everything else in the card.
-        ...(Background && { position: "relative", overflow: "hidden", isolation: "isolate", "& > [data-card-content]": { position: "relative", zIndex: 1 } }),
+        ...(Background && { ...alwaysLight, backgroundColor: "#FFFFFF", backgroundImage: "none", position: "relative", overflow: "hidden", isolation: "isolate", "& > [data-card-content]": { position: "relative", zIndex: 1 } }),
       }}
     >
       {Background && (
@@ -158,4 +160,6 @@ export default function AppCard({ app }: AppCardProps) {
       )}
     </Box>
   );
+
+  return Background ? <ThemeProvider theme={hubThemes.light}>{card}</ThemeProvider> : card;
 }

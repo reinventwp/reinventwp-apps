@@ -1,5 +1,5 @@
 import { motion, type Variants } from "framer-motion";
-import { AMBER, EASE, GREEN, Scene, Step, Tag, showIn, useMode, LINE } from "../parts";
+import { AMBER, EASE, GREEN, LINE, PAPER, Scene, Step, Tag, showIn, useMode } from "../parts";
 import StoryFrame from "../StoryFrame";
 
 const captions = ["Leftovers slow the database", "Back up, then clean", "Lighter, and you can undo"] as const;
@@ -16,8 +16,8 @@ function DatabaseScene() {
   const mode = useMode();
   return (
     <Scene>
-      <ellipse cx={74} cy={18} fill="#FFFFFF" rx={50} ry={8} stroke="rgba(7, 21, 34, 0.2)" />
-      <path d="M24 18 V106 a50 8 0 0 0 100 0 V18" fill="#FFFFFF" stroke="rgba(7, 21, 34, 0.2)" />
+      <ellipse cx={74} cy={18} fill={PAPER} rx={50} ry={8} stroke="rgba(var(--rwphub-ink), 0.2)" />
+      <path d="M24 18 V106 a50 8 0 0 0 100 0 V18" fill={PAPER} stroke="rgba(var(--rwphub-ink), 0.2)" />
       {ROWS.map((isLeftover, i) =>
         isLeftover ? (
           <motion.rect animate={mode} custom={i} fill={AMBER} fillOpacity={0.35} height={8} initial={false} key={i} rx={2} style={{ transformBox: "fill-box", transformOrigin: "left center" }} variants={leftover} width={76} x={36} y={30 + i * 12} />

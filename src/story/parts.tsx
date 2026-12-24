@@ -3,18 +3,22 @@ import { motion, type Variants } from "framer-motion";
 import type { ReactNode } from "react";
 import { useStory } from "./StoryFrame";
 
-/** Shared pieces for the app stories (the Wave, Person and PlayerChip come from reinventwp-next's story.tsx). */
+/** Shared pieces for the app stories, in the colours of the hour (sun/tokens.ts) (the Wave, Person and PlayerChip come from reinventwp-next's story.tsx). */
 
 export const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-export const BLUE = "#004984";
-export const INK = "rgba(7, 21, 34, 0.32)";
-export const LINE = "rgba(7, 21, 34, 0.16)";
-export const DIVIDER = "rgba(7, 21, 34, 0.12)";
-export const MARK = "rgba(0, 73, 132, 0.45)";
+export const BLUE = "var(--rwphub-accent)";
+export const INK = "rgba(var(--rwphub-ink), 0.32)";
+export const LINE = "rgba(var(--rwphub-ink), 0.16)";
+export const DIVIDER = "rgba(var(--rwphub-ink), 0.12)";
+export const MARK = "color-mix(in srgb, var(--rwphub-accent) 45%, transparent)";
 export const SKY = "#DCEBFB";
 export const HILL = "#6CB4F0";
-export const GREEN = "#2e7d32";
-export const AMBER = "#b26a00";
+/** Boxes: a window, a player, a label. */
+export const PAPER = "var(--rwphub-story-paper)";
+/** Marks on BLUE and GREEN. */
+export const ON_COLOR = "var(--rwphub-on-accent)";
+export const GREEN = "var(--rwphub-success)";
+export const AMBER = "var(--rwphub-amber)";
 
 export type Mode = "p0" | "p1" | "p2";
 
@@ -51,10 +55,10 @@ export const showIn = (steps: Mode[], delay = 0.2): Variants => ({
 export function Window({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect fill="#FFFFFF" height={h} rx={4} stroke={DIVIDER} width={w} />
-      <path d={`M0 4 a4 4 0 0 1 4 -4 h${w - 8} a4 4 0 0 1 4 4 v7 h-${w} Z`} fill="rgba(7, 21, 34, 0.05)" />
+      <rect fill={PAPER} height={h} rx={4} stroke={DIVIDER} width={w} />
+      <path d={`M0 4 a4 4 0 0 1 4 -4 h${w - 8} a4 4 0 0 1 4 4 v7 h-${w} Z`} fill="rgba(var(--rwphub-ink), 0.05)" />
       {[6, 12, 18].map((cx) => (
-        <circle cx={cx} cy={5.5} fill="rgba(7, 21, 34, 0.2)" key={cx} r={1.6} />
+        <circle cx={cx} cy={5.5} fill="rgba(var(--rwphub-ink), 0.2)" key={cx} r={1.6} />
       ))}
     </g>
   );
@@ -76,7 +80,7 @@ export function Tag({ x, y, label, color = BLUE, w }: { x: number; y: number; la
   const width = w ?? label.length * 3.6 + 10;
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect fill="#FFFFFF" height={11} rx={5.5} stroke={color} strokeWidth={0.8} width={width} />
+      <rect fill={PAPER} height={11} rx={5.5} stroke={color} strokeWidth={0.8} width={width} />
       <text fill={color} fontFamily="inherit" fontSize={6.2} fontWeight={600} textAnchor="middle" x={width / 2} y={7.6}>
         {label}
       </text>
@@ -89,7 +93,7 @@ export function Check({ x, y, r = 6 }: { x: number; y: number; r?: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <circle fill={GREEN} r={r} />
-      <path d={`M${-r * 0.45} 0 l${r * 0.3} ${r * 0.3} l${r * 0.6} ${-r * 0.6}`} fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth={r * 0.28} />
+      <path d={`M${-r * 0.45} 0 l${r * 0.3} ${r * 0.3} l${r * 0.6} ${-r * 0.6}`} fill="none" stroke={ON_COLOR} strokeLinecap="round" strokeLinejoin="round" strokeWidth={r * 0.28} />
     </g>
   );
 }
@@ -141,9 +145,9 @@ export function Wave({ x, y, color = BLUE }: { x: number; y: number; color?: str
 export function PlayerChip({ x, y, w = 62 }: { x: number; y: number; w?: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect fill="#FFFFFF" height={13} rx={6.5} stroke={DIVIDER} strokeWidth={0.8} width={w} />
+      <rect fill={PAPER} height={13} rx={6.5} stroke={DIVIDER} strokeWidth={0.8} width={w} />
       <circle cx={8} cy={6.5} fill={BLUE} r={4.4} />
-      <path d="M6.6 4.3 11 6.5 6.6 8.7 Z" fill="#FFFFFF" />
+      <path d="M6.6 4.3 11 6.5 6.6 8.7 Z" fill={ON_COLOR} />
       <Wave x={16} y={6.5} />
     </g>
   );

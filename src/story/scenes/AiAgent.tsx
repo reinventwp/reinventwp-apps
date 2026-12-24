@@ -1,5 +1,5 @@
 import { motion, type Variants } from "framer-motion";
-import { BLUE, Check, Cursor, GREEN, LINE, Scene, Step, Tag, Window, showIn, useMode } from "../parts";
+import { BLUE, Check, Cursor, GREEN, LINE, ON_COLOR, Scene, Step, Tag, Window, showIn, useMode } from "../parts";
 import StoryFrame from "../StoryFrame";
 
 /** What it does for the admin: ask in plain words, it does the work after an OK, and the job is done. */
@@ -23,7 +23,7 @@ function AiAgentScene() {
       {/* The admin's request, in plain words. */}
       <Step variants={showIn(["p0", "p1", "p2"], 0.2)}>
         <rect fill={BLUE} height={14} rx={7} width={78} x={82} y={22} />
-        <rect fill="#FFFFFF" fillOpacity={0.85} height={3} rx={1.5} width={56} x={93} y={27.5} />
+        <rect fill={ON_COLOR} fillOpacity={0.85} height={3} rx={1.5} width={56} x={93} y={27.5} />
       </Step>
       {/* The work, ticked off. */}
       {JOBS.map((width, i) => (
@@ -35,7 +35,7 @@ function AiAgentScene() {
       {/* The admin's OK. */}
       <Step variants={showIn(["p1"], 1.3)}>
         <rect fill={BLUE} height={12} rx={6} width={40} x={42} y={90} />
-        <rect fill="#FFFFFF" fillOpacity={0.85} height={2.5} rx={1.25} width={22} x={51} y={94.75} />
+        <rect fill={ON_COLOR} fillOpacity={0.85} height={2.5} rx={1.25} width={22} x={51} y={94.75} />
         <Cursor x={74} y={96} />
       </Step>
       {/* Done. */}

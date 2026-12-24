@@ -30,7 +30,7 @@ function RssScene() {
           <motion.g animate={mode} custom={i} initial={false} variants={thumb}>
             <Photo x={46} y={26 + i * 30} w={30} h={24} />
           </motion.g>
-          <rect fill="rgba(7, 21, 34, 0.32)" height={4} rx={2} width={58} x={84} y={30 + i * 30} />
+          <rect fill="rgba(var(--rwphub-ink), 0.32)" height={4} rx={2} width={58} x={84} y={30 + i * 30} />
           <Lines x={84} y={38 + i * 30} widths={[66, 48]} gap={6} />
         </g>
       ))}

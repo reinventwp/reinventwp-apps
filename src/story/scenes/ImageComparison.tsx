@@ -52,11 +52,11 @@ function ImageComparisonScene() {
       <g clipPath={`url(#${clip})`}>
         <Photo filter={`url(#${grey})`} h={H} w={W} x={X} y={Y} />
       </g>
-      <Tag x={X + 5} y={Y + 5} label="Before" color="#4a5568" w={30} />
+      <Tag x={X + 5} y={Y + 5} label="Before" color="rgba(var(--rwphub-ink), 0.75)" w={30} />
       <Tag x={X + W - 31} y={Y + 5} label="After" w={26} />
       <motion.g animate={mode} initial={false} variants={divider}>
         <rect fill="#FFFFFF" height={H} width={2} x={X - 1} y={Y} />
-        <circle cx={X} cy={Y + H / 2} fill="#FFFFFF" r={7} stroke="rgba(7, 21, 34, 0.2)" strokeWidth={0.8} />
+        <circle cx={X} cy={Y + H / 2} fill="#FFFFFF" r={7} stroke="rgba(var(--rwphub-ink), 0.2)" strokeWidth={0.8} />
         <path d={`M${X - 2.5} ${Y + H / 2 - 2.5} l-2.5 2.5 2.5 2.5 M${X + 2.5} ${Y + H / 2 - 2.5} l2.5 2.5 -2.5 2.5`} fill="none" stroke="#004984" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.1} />
       </motion.g>
     </Scene>

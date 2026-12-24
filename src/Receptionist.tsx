@@ -1,7 +1,7 @@
 import { Box } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import strings from "./strings";
-import { NEUTRAL_BORDER } from "./theme";
+import { tokens } from "./sun/tokens";
 
 /*
  * The dashboard's second column on a wide page: the site's front desk. The assistant (bot.js, a separate bundle) draws its chat
@@ -70,7 +70,7 @@ export default function Receptionist() {
       aria-label={strings.ask_title}
       component="aside"
       ref={spot}
-      sx={{ bgcolor: "#FFFFFF", border: NEUTRAL_BORDER, borderRadius: 3, height: "100%", overflow: "hidden", position: "relative" }}
+      sx={{ bgcolor: "#FFFFFF", border: `1px solid ${tokens.color.separator}`, borderRadius: 3, boxShadow: tokens.sun.shadow, height: "100%", overflow: "hidden", position: "relative" }}
     />
   );
 }

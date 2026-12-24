@@ -18,7 +18,7 @@ function TextToSpeechScene() {
   return (
     <Scene>
       <Window x={40} y={8} w={120} h={112} />
-      <rect fill="rgba(7, 21, 34, 0.32)" height={5} rx={2} width={56} x={50} y={24} />
+      <rect fill="rgba(var(--rwphub-ink), 0.32)" height={5} rx={2} width={56} x={50} y={24} />
       {WIDTHS.map((w, i) => (
         <motion.rect animate={mode} custom={i} fill={LINE} height={3.5} initial={false} key={i} rx={1.75} variants={highlight} width={w} x={50} y={36 + i * 8} />
       ))}

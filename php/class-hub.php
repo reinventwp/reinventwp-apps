@@ -689,6 +689,47 @@ class {{CLASS}} {
 	}
 
 	/**
+	 * Until the React app starts, the page already has the colour of its sky instead of WordPress' grey. The hour comes from
+	 * the browser's clock, so a small script in the head works it out; it asks nothing from anywhere. Without it, or when the
+	 * app doesn't start, the page keeps WordPress' own colours. The colours are those of src/sun/engine.ts (`edge`),
+	 * checked by src/sun/earlySky.test.ts.
+	 *
+	 * @return void
+	 */
+	private static function early_sky() {
+		$css = 'html[data-rwphub-sky]{background-color:rgb(var(--rwphub-edge))}
+html[data-rwphub-sky] body{background:transparent}
+html[data-rwphub-sky] ul#adminmenu a.wp-has-current-submenu:after,html[data-rwphub-sky] ul#adminmenu>li.current>a.current:after{border-right-color:rgb(var(--rwphub-edge))}
+html[data-rwphub-sky=dark] #wpfooter,html[data-rwphub-sky=dark] #wpfooter a{color:#e3edf7}';
+		$js  = '(function () {
+	try {
+		// Minute of the day, then red, green and blue.
+		var sky = [[0,5,7,12],[183,10,16,35],[300,21,21,50],[344,51,41,80],[361,75,59,95],[383,107,89,123],[384,231,222,232],[495,238,243,250],[539,230,241,251],[931,230,241,251],[954,238,244,249],[975,244,245,240],[1005,255,242,218],[1055,243,207,201],[1056,105,78,118],[1100,62,48,93],[1111,44,35,78],[1168,17,23,48],[1255,9,15,34],[1440,5,7,12]];
+		var root = document.documentElement, now = new Date(), i = 1;
+		var mode = localStorage.getItem("reinventwp:hub:color-mode");
+		var asked = parseFloat(new URLSearchParams(location.search).get("rwp_hour") || sessionStorage.getItem("reinventwp:hub:preview-hour"));
+		var minute = mode === "light" ? 450 : mode === "dark" ? 1290 : asked >= 0 ? (asked % 24) * 60 : now.getHours() * 60 + now.getMinutes();
+		var night = minute < 384 || minute >= 1056;
+		var plain = !night && mode !== "light" && !(asked >= 0) && matchMedia("(prefers-color-scheme: dark)").matches;
+		while (sky[i][0] < minute) { i++; }
+		var a = sky[i - 1], b = sky[i], part = (minute - a[0]) / (b[0] - a[0]);
+		var color = plain ? [15, 27, 41] : [1, 2, 3].map(function (k) { return Math.round(a[k] + (b[k] - a[k]) * part); });
+		root.style.setProperty("--rwphub-edge", color.join(","));
+		root.setAttribute("data-rwphub-sky", night || plain ? "dark" : "light");
+		addEventListener("load", function () {
+			if (!root.hasAttribute("data-rwphub-theme")) { root.removeAttribute("data-rwphub-sky"); }
+		});
+	} catch (e) {}
+})();';
+		wp_register_style( 'rwphub-early-sky', false, array(), self::HUB_VERSION );
+		wp_enqueue_style( 'rwphub-early-sky' );
+		wp_add_inline_style( 'rwphub-early-sky', $css );
+		wp_register_script( 'rwphub-early-sky', false, array(), self::HUB_VERSION, false );
+		wp_enqueue_script( 'rwphub-early-sky' );
+		wp_add_inline_script( 'rwphub-early-sky', $js );
+	}
+
+	/**
 	 * The menu icon on every admin page (WordPress dims image menu icons, so show ours
 	 * at full color, and white on the highlighted item), and, when this copy owns the
 	 * menu, the React dashboard and the assistant.
@@ -730,6 +771,7 @@ class {{CLASS}} {
 		if ( 'toplevel_page_' . self::SLUG !== $hook ) {
 			return;
 		}
+		self::early_sky();
 		// Refresh button: the only place the hub downloads the current app list.
 		if ( isset( $_GET['refresh'], $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), self::REFRESH_ACTION ) ) {
 			self::download_catalog();

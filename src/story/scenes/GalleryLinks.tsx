@@ -1,5 +1,5 @@
 import { motion, type Variants } from "framer-motion";
-import { BLUE, Cursor, EASE, Lines, Photo, Scene, Step, Window, showIn, useMode } from "../parts";
+import { BLUE, Cursor, EASE, Lines, ON_COLOR, Photo, Scene, Step, Window, showIn, useMode } from "../parts";
 import StoryFrame from "../StoryFrame";
 
 const captions = ["A plain gallery", "Link each image to a page", "A click opens that page"] as const;
@@ -27,7 +27,7 @@ function GalleryScene() {
           <Photo x={x} y={y} w={34} h={34} />
           <motion.g animate={mode} custom={i} initial={false} style={{ transformBox: "fill-box", transformOrigin: "center" }} variants={link}>
             <circle cx={x + 28} cy={y + 6} fill={BLUE} r={5} />
-            <path d={`M${x + 26} ${y + 8} l4 -4 M${x + 25.5} ${y + 5.5} a1.6 1.6 0 0 1 2 -2 M${x + 30.5} ${y + 6.5} a1.6 1.6 0 0 1 -2 2`} fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth={1.1} />
+            <path d={`M${x + 26} ${y + 8} l4 -4 M${x + 25.5} ${y + 5.5} a1.6 1.6 0 0 1 2 -2 M${x + 30.5} ${y + 6.5} a1.6 1.6 0 0 1 -2 2`} fill="none" stroke={ON_COLOR} strokeLinecap="round" strokeWidth={1.1} />
           </motion.g>
         </g>
       ))}

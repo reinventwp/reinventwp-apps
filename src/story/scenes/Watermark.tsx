@@ -30,7 +30,7 @@ function WatermarkScene() {
         <Photo x={40} y={24} w={84} h={70} />
         <motion.g animate={mode} initial={false} style={{ transformBox: "fill-box", transformOrigin: "center" }} variants={stamp}>
           <circle cx={108} cy={80} fill="#FFFFFF" r={9} />
-          <text fill={BLUE} fontFamily="Inter, inherit" fontSize={13} fontWeight={500} textAnchor="middle" x={108} y={84.5}>
+          <text fill="#004984" fontFamily="Inter, inherit" fontSize={13} fontWeight={500} textAnchor="middle" x={108} y={84.5}>
             R
           </text>
         </motion.g>

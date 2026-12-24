@@ -23,7 +23,7 @@ function AutoFeaturedScene() {
       {[0, 1, 2].map((i) => (
         <g key={i}>
           <rect fill="none" height={24} rx={3} stroke={LINE} strokeDasharray="3 2" width={30} x={30} y={24 + i * 30} />
-          <rect fill="rgba(7, 21, 34, 0.32)" height={4} rx={2} width={50} x={68} y={28 + i * 30} />
+          <rect fill="rgba(var(--rwphub-ink), 0.32)" height={4} rx={2} width={50} x={68} y={28 + i * 30} />
           <Lines x={68} y={36 + i * 30} widths={[60, 44]} gap={6} />
           <Photo x={134} y={27 + i * 30} w={30} h={18} />
           <motion.g animate={mode} custom={i} initial={false} style={{ transformBox: "fill-box", transformOrigin: "center" }} variants={thumb}>

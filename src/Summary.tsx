@@ -1,6 +1,7 @@
 import { Box, ButtonBase, Stack, Tooltip, Typography } from "@mui/material";
 import strings from "./strings";
-import { NEUTRAL_BORDER } from "./theme";
+import { hourNow } from "./sun/sun";
+import { surface, tokens } from "./sun/tokens";
 import type { HubApp, HubData } from "./types";
 import { appCounts, firstName, greeting } from "./welcome";
 
@@ -30,7 +31,7 @@ function Stat({ value, label, hint, tone, targets }: StatProps) {
         onClick={() => goTo(targets)}
         sx={{
           alignItems: "flex-start",
-          border: NEUTRAL_BORDER,
+          ...surface,
           borderRadius: 2,
           flex: "1 1 104px",
           flexDirection: "column",
@@ -64,7 +65,7 @@ function Stat({ value, label, hint, tone, targets }: StatProps) {
 export default function Summary({ data, apps }: { data: HubData; apps: HubApp[] }) {
   const { active, off, missing } = appCounts(apps);
   const name = firstName(data.user_name);
-  const hello = greeting(new Date().getHours());
+  const hello = greeting(hourNow());
   const site = data.site_name?.trim() || strings.this_site;
   return (
     <Box component="section" aria-labelledby="rwp-summary">
@@ -75,9 +76,9 @@ export default function Summary({ data, apps }: { data: HubData; apps: HubApp[] 
         {strings.summary_line.replace("%1$d", String(active)).replace("%2$d", String(apps.length)).replace("%3$s", site)}
       </Typography>
       <Stack direction="row" flexWrap="wrap" spacing={1.5} sx={{ mt: 2 }} useFlexGap>
-        <Stat hint={strings.summary_active_hint} label={strings.summary_active} targets={["rwp-your-apps"]} tone="#2e7d32" value={active} />
-        <Stat hint={strings.summary_off_hint} label={strings.summary_off} targets={["rwp-your-apps"]} tone="#ED9A1C" value={off} />
-        <Stat hint={strings.summary_missing_hint} label={strings.summary_missing} targets={["rwp-must-have", "rwp-more-apps"]} tone="#9AA5B1" value={missing} />
+        <Stat hint={strings.summary_active_hint} label={strings.summary_active} targets={["rwp-your-apps"]} tone={tokens.color.success} value={active} />
+        <Stat hint={strings.summary_off_hint} label={strings.summary_off} targets={["rwp-your-apps"]} tone={tokens.color.warning} value={off} />
+        <Stat hint={strings.summary_missing_hint} label={strings.summary_missing} targets={["rwp-must-have", "rwp-more-apps"]} tone={tokens.color.quiet} value={missing} />
       </Stack>
     </Box>
   );

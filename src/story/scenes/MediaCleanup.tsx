@@ -1,5 +1,5 @@
 import { motion, type Variants } from "framer-motion";
-import { AMBER, Check, EASE, Photo, Scene, Step, Tag, showIn, useMode } from "../parts";
+import { AMBER, Check, EASE, PAPER, Photo, Scene, Step, Tag, showIn, useMode } from "../parts";
 import StoryFrame from "../StoryFrame";
 
 const captions = ["A library full of files", "Unused files are found", "Moved to the trash, safe to undo"] as const;
@@ -35,9 +35,9 @@ function MediaCleanupScene() {
         );
       })}
       <g transform="translate(150 60)">
-        <rect fill="#FFFFFF" height={26} rx={3} stroke="rgba(7, 21, 34, 0.32)" strokeWidth={1.2} width={20} x={0} y={4} />
-        <rect fill="rgba(7, 21, 34, 0.32)" height={3} rx={1.5} width={26} x={-3} y={0} />
-        <path d="M6 10 v14 M10 10 v14 M14 10 v14" stroke="rgba(7, 21, 34, 0.2)" strokeWidth={1.2} />
+        <rect fill={PAPER} height={26} rx={3} stroke="rgba(var(--rwphub-ink), 0.32)" strokeWidth={1.2} width={20} x={0} y={4} />
+        <rect fill="rgba(var(--rwphub-ink), 0.32)" height={3} rx={1.5} width={26} x={-3} y={0} />
+        <path d="M6 10 v14 M10 10 v14 M14 10 v14" stroke="rgba(var(--rwphub-ink), 0.2)" strokeWidth={1.2} />
       </g>
       <Step variants={showIn(["p2"], 1)}>
         <Check x={168} y={58} />

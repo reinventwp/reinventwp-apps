@@ -17,7 +17,7 @@ function RenameScene() {
     <Scene>
       <Photo x={18} y={22} w={64} h={64} />
       <Step variants={showIn(["p0"], 0)}>
-        <FileName label="IMG_4821.jpg" color="rgba(7, 21, 34, 0.55)" />
+        <FileName label="IMG_4821.jpg" color="rgba(var(--rwphub-ink), 0.55)" />
       </Step>
       <Step variants={showIn(["p1", "p2"], 0.3)}>
         <FileName label="red-bike-paris.jpg" color={BLUE} />

@@ -13,17 +13,18 @@ import Summary from "./Summary";
 import SuitePassCard from "./suite/SuitePassCard";
 import hubApps from "./apps";
 import strings from "./strings";
-import theme, { NEUTRAL_BORDER } from "./theme";
+import { LiquidGlass } from "./sun/glass";
+import ModeSwitch from "./sun/ModeSwitch";
+import Sky from "./sun/Sky";
+import { useSun } from "./sun/sun";
+import { hubThemes } from "./sun/theme";
+import { colorVariables, pageStyles, tokens, windowSurface } from "./sun/tokens";
+import theme from "./theme";
 import type { HubApp, HubData } from "./types";
 import { browser, playsIntro, rememberIntro } from "./welcome";
 
-/**
- * The dashboard is the whole page: wp-admin's grey around and under it turns white, so the panel has no frame and no
- * grey gap to wp-admin's bar, its menu or the window's edge. This script only runs on the dashboard's own page.
- */
-const WHITE_PAGE = (
-  <GlobalStyles styles={{ "html, body, #wpwrap, #wpcontent, #wpbody, #wpbody-content, #wpfooter": { backgroundColor: "#FFFFFF" } }} />
-);
+/** The colours of both sets, and the page around the hub: the sky instead of wp-admin's grey, on this page only. */
+const LIGHT = <GlobalStyles styles={[colorVariables, pageStyles]} />;
 
 /** Reinvent WP's home page, behind "by Reinvent WP". */
 const SITE_URL = "https://reinventwp.com/";
@@ -229,7 +230,7 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
 
 /**
  * The "Reinvent WP Apps" page, in two acts like a game: the intro (the homepage's 3D story and headline), then the
- * dashboard, one sharp section panel (reinventwp.com design system). The dashboard has the title, the Suite Pass
+ * dashboard, a window in the sky of the person's hour (sun/). The dashboard has the title, the Suite Pass
  * offer (sites without a paid licence only), and two columns: the summary and the app lists (the "Must have" apps,
  * the rest of the catalog with category chips, the site's own apps), and beside them, when there is room, the front
  * desk, the assistant drawn into the page. The intro plays once per browser tab (welcome.ts).
@@ -246,6 +247,7 @@ export default function App({ data }: { data: HubData }) {
   const [refreshing, setRefreshing] = useState(false);
   const noticesAbove = useNoticesAbove();
   const reduce = useReducedMotion();
+  const { dark } = useSun();
   const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search, browser.session()) ? "intro" : "dashboard"));
   /** The dashboard was reached through the intro on this load, so it makes an entrance. */
   const [arrived, setArrived] = useState(false);
@@ -275,6 +277,8 @@ export default function App({ data }: { data: HubData }) {
   if (stage === "intro") {
     return (
       <ThemeProvider theme={theme}>
+        {LIGHT}
+        <Sky />
         <Box sx={{ color: "text.primary", fontFamily: theme.typography.fontFamily, mr: { xs: 1.25, sm: 2.5 }, my: 2.5 }}>
           <Intro flush={!noticesAbove} onDone={enterDashboard} />
         </Box>
@@ -283,33 +287,30 @@ export default function App({ data }: { data: HubData }) {
   }
 
   return (
-    <ThemeProvider theme={theme}>
-      {WHITE_PAGE}
-      <Box
-        sx={{
-          color: "text.primary",
-          fontFamily: theme.typography.fontFamily,
-          mr: { xs: 1.25, sm: 2.5 },
-        }}
-      >
+    <ThemeProvider theme={hubThemes[dark ? "dark" : "light"]}>
+      {LIGHT}
+      <Sky />
+      {/* wp-admin's own 20px gutter (10px on small screens) is the left margin; the right one matches it. */}
+      <Box sx={{ fontFamily: theme.typography.fontFamily, mr: { xs: 1.25, sm: 2.5 }, pt: { xs: 1.25, sm: 3 } }}>
         <Box
           component="main"
           sx={{
-            bgcolor: "#FFFFFF",
+            ...windowSurface,
             boxSizing: "border-box",
-            // wp-admin's own 20px gutter (10px on small screens) is the left margin; the rest matches it.
-            pb: { xs: 2.5, md: 3, xl: 5 },
-            pl: 0,
-            pr: { xs: 0, md: 0.5, xl: 2.5 },
-            pt: { xs: 2.5, md: 3 },
+            // On a bigger screen it stands in the middle, with the sky on both sides.
+            maxWidth: tokens.windowWidth,
+            mx: "auto",
+            p: { xs: 2, sm: 2.5, xl: 3 },
             // Fill the screen down to wp-admin's footer area (20px margin + its 85px), which also
             // leaves room for the bot's "Describe a problem…" field pinned to the bottom (bot.js).
             minHeight: `calc(100vh - ${ADMIN_BAR} - 105px)`,
           }}
         >
-          <Stack {...rise(0)} component={motion.div} direction="row" spacing={2} alignItems="flex-start" justifyContent="space-between">
+          {/* The edge that faces the light. */}
+          <Box aria-hidden sx={{ borderRadius: "inherit", boxShadow: tokens.sun.windowRim, inset: "-1px", pointerEvents: "none", position: "absolute" }} />
+          <Stack {...rise(0)} component={motion.div} direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1.5, sm: 2 }} alignItems="flex-start" justifyContent="space-between">
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="h5" component="h1" color="primary" sx={{ fontWeight: 750, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
+              <Typography variant="h5" component="h1" sx={{ color: tokens.color.title, fontWeight: 750, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
                 {strings.dashboard_title}
               </Typography>
               <Tooltip title={strings.catalog_hint} placement="bottom-start">
@@ -326,31 +327,36 @@ export default function App({ data }: { data: HubData }) {
                 </Link>
               </Tooltip>
             </Box>
-            <Stack direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap" justifyContent="flex-end">
+            <Stack direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap" justifyContent={{ sm: "flex-end" }}>
               {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
-              <Tooltip title={strings.intro_replay}>
-                <IconButton
-                  aria-label={strings.intro_replay}
-                  onClick={() => {
-                    setArrived(false);
-                    setStage("intro");
-                  }}
-                  sx={{ border: NEUTRAL_BORDER, borderRadius: 2, color: "primary.main" }}
-                >
-                  <MovieOutlinedIcon />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={strings.refresh_hint}>
-                <IconButton
-                  aria-label={strings.refresh_hint}
-                  href={data.refresh_url}
-                  onClick={() => setRefreshing(true)}
-                  disabled={refreshing}
-                  sx={{ border: NEUTRAL_BORDER, borderRadius: 2, color: "primary.main" }}
-                >
-                  {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
-                </IconButton>
-              </Tooltip>
+              <ModeSwitch />
+              <LiquidGlass style={{ borderRadius: 8 }}>
+                <Tooltip title={strings.intro_replay}>
+                  <IconButton
+                    aria-label={strings.intro_replay}
+                    onClick={() => {
+                      setArrived(false);
+                      setStage("intro");
+                    }}
+                    sx={{ borderRadius: 2, color: "text.primary" }}
+                  >
+                    <MovieOutlinedIcon />
+                  </IconButton>
+                </Tooltip>
+              </LiquidGlass>
+              <LiquidGlass style={{ borderRadius: 8 }}>
+                <Tooltip title={strings.refresh_hint}>
+                  <IconButton
+                    aria-label={strings.refresh_hint}
+                    href={data.refresh_url}
+                    onClick={() => setRefreshing(true)}
+                    disabled={refreshing}
+                    sx={{ borderRadius: 2, color: "text.primary" }}
+                  >
+                    {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
+                  </IconButton>
+                </Tooltip>
+              </LiquidGlass>
             </Stack>
           </Stack>
 

@@ -1,6 +1,6 @@
 import { motion, type Variants } from "framer-motion";
 import { useId } from "react";
-import { Photo, Scene, Step, Tag, showIn, useMode, GREEN } from "../parts";
+import { BLUE, GREEN, PAPER, Photo, Scene, Step, Tag, showIn, useMode } from "../parts";
 import StoryFrame from "../StoryFrame";
 
 const captions = ["Blurry on sharp screens", "Retina sizes are made", "Crisp at 2x"] as const;
@@ -35,8 +35,8 @@ function RetinaScene() {
       </motion.g>
       {["1x", "2x"].map((label, i) => (
         <motion.g animate={mode} custom={i} initial={false} key={label} variants={size}>
-          <rect fill="#FFFFFF" height={26 + i * 10} rx={3} stroke="rgba(7, 21, 34, 0.2)" width={26 + i * 10} x={142} y={20 + i * 34} />
-          <text fill="#004984" fontFamily="inherit" fontSize={8} fontWeight={700} textAnchor="middle" x={155 + i * 5} y={36 + i * 39}>
+          <rect fill={PAPER} height={26 + i * 10} rx={3} stroke="rgba(var(--rwphub-ink), 0.2)" width={26 + i * 10} x={142} y={20 + i * 34} />
+          <text fill={BLUE} fontFamily="inherit" fontSize={8} fontWeight={700} textAnchor="middle" x={155 + i * 5} y={36 + i * 39}>
             {label}
           </text>
         </motion.g>

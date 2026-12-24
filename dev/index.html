@@ -6,11 +6,13 @@
     <title>Reinvent WP Apps (dev)</title>
     <style>
       /* Roughly the wp-admin content area: grey page, 20px left gutter. */
-      body { margin: 0; background: #f0f0f1; font-size: 13px; }
+      body { margin: 0; font-size: 13px; }
+      /* No WordPress menu or top bar here, so the sky starts at the edge. */
+      body.wp-admin.dev { --rwphub-page-left: 0px !important; --rwphub-page-top: 0px !important; }
       #wpbody { padding-left: 20px; }
     </style>
   </head>
-  <body>
+  <body class="wp-admin dev">
     <div id="wpcontent"><div id="wpbody"><div id="reinventwp-apps-root"></div></div></div>
     <script src="/data.js"></script>
   </body>
