@@ -1,5 +1,6 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
 import strings from "../strings";
+import { ink } from "./colors";
 
 /** Exactly the text a file sends (its newest part, masked), so the user can check it. */
 export default function TextViewer({ file, onClose }: { file: { name: string; summary: string; text: string } | null; onClose: () => void }) {
@@ -17,7 +18,7 @@ export default function TextViewer({ file, onClose }: { file: { name: string; su
             p: 1.5,
             maxHeight: "60vh",
             overflow: "auto",
-            bgcolor: "rgba(7, 21, 34, 0.04)",
+            bgcolor: ink(0.04),
             borderRadius: 2,
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
             fontSize: "0.78rem",

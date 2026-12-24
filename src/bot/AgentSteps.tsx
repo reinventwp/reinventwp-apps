@@ -11,6 +11,7 @@ import { UNDO_TOOL, type StepView } from "./agent";
 import { mcpToolUrl } from "./agentLink";
 import { LINK_SX } from "./linkStyle";
 import { isPutBackLink, putBack } from "./pageActions";
+import { PAPER } from "./colors";
 
 const ICONS = {
   done: <CheckRoundedIcon sx={{ fontSize: 15, color: "success.main" }} />,
@@ -165,7 +166,7 @@ export function ApprovalCard({ text, kind = "approve", onAnswer }: { text: strin
   const turnOn = kind === "turn_on";
   const title = turnOn ? strings.ask_agent_needs : strings.ask_agent_wants;
   return (
-    <Box role="group" aria-label={title} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box role="group" aria-label={title} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: PAPER }}>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ fontWeight: 600 }}>
         {title}
       </Typography>

@@ -1,6 +1,7 @@
 import { Box } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import strings from "./strings";
+import { useSun } from "./sun/sun";
 import { tokens } from "./sun/tokens";
 
 /*
@@ -8,6 +9,8 @@ import { tokens } from "./sun/tokens";
  * into this spot through its page API, so the chat is the same code as the floating one, with its own header once
  * a chat has started. The spot asks it to wait behind "Start chatting": opening the dashboard sends nothing to
  * Reinvent WP Services.
+ *
+ * After dark the card asks for the dark chat with data-rwpbot-theme (src/bot/darkTheme.ts). The floating chat stays light.
  */
 
 /** The part of bot.js's page API used here (src/bot/embed.ts). */
@@ -39,6 +42,7 @@ function useBotApi(): BotApi | null {
 
 export default function Receptionist() {
   const api = useBotApi();
+  const { dark } = useSun();
   const spot = useRef<HTMLDivElement>(null);
 
   // The chat lives in the spot while the spot is on screen, and floats as usual without it.
@@ -69,8 +73,9 @@ export default function Receptionist() {
     <Box
       aria-label={strings.ask_title}
       component="aside"
+      data-rwpbot-theme={dark ? "dark" : undefined}
       ref={spot}
-      sx={{ bgcolor: "#FFFFFF", border: `1px solid ${tokens.color.separator}`, borderRadius: 3, boxShadow: tokens.sun.shadow, height: "100%", overflow: "hidden", position: "relative" }}
+      sx={{ bgcolor: dark ? tokens.color.group : "#FFFFFF", border: `1px solid ${tokens.color.separator}`, borderRadius: 3, boxShadow: tokens.sun.shadow, height: "100%", overflow: "hidden", position: "relative" }}
     />
   );
 }

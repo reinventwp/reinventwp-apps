@@ -42,7 +42,7 @@ export default function DialogBlur({ title, open, onClose, maxWidth = "xs", clos
           sx: {
             backdropFilter: "blur(20px)",
             WebkitBackdropFilter: "blur(20px)",
-            backgroundColor: "rgba(255, 255, 255, 0.8)",
+            backgroundColor: "var(--rwpbot-glass, rgba(255, 255, 255, 0.8))",
             borderRadius: fullScreen ? 0 : "16px",
           },
         },

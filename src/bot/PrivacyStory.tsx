@@ -1,5 +1,6 @@
 import { keyframes } from "@emotion/react";
 import { Box } from "@mui/material";
+import { BRAND, PAPER, brand, ink } from "./colors";
 
 /**
  * The privacy dialog's story, in the hub's story style (src/story) but with CSS keyframes, so bot.js doesn't
@@ -8,10 +9,11 @@ import { Box } from "@mui/material";
  * shows the last step.
  */
 
-const BLUE = "#004984";
-const GREEN = "#2e7d32";
-const LINE = "rgba(7, 21, 34, 0.16)";
-const EDGE = "rgba(7, 21, 34, 0.2)";
+const BLUE = BRAND;
+const GREEN = "var(--rwpbot-success, #2e7d32)";
+const LINE = ink(0.16);
+const EDGE = ink(0.2);
+const NAME = "var(--rwpbot-faint, rgba(7, 21, 34, 0.55))";
 const LOOP = "9s";
 
 // Each step is a third of the loop.
@@ -60,7 +62,7 @@ const anim = (name: ReturnType<typeof keyframes>, still: number) => ({
 function Tag({ x, y, label, color = BLUE, w }: { x: number; y: number; label: string; color?: string; w: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect fill="#FFFFFF" height={11} rx={5.5} stroke={color} strokeWidth={0.8} width={w} />
+      <rect fill={PAPER} height={11} rx={5.5} stroke={color} strokeWidth={0.8} width={w} />
       <text fill={color} fontFamily="inherit" fontSize={6.2} fontWeight={600} textAnchor="middle" x={w / 2} y={7.6}>
         {label}
       </text>
@@ -73,8 +75,8 @@ function Bubble({ x, y, fill }: { x: number; y: number; fill: string }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <rect fill={fill} height={11} rx={4} width={20} />
-      <rect fill="#FFFFFF" fillOpacity={0.85} height={1.6} rx={0.8} width={12} x={4} y={3.2} />
-      <rect fill="#FFFFFF" fillOpacity={0.85} height={1.6} rx={0.8} width={8} x={4} y={6.4} />
+      <rect fill={PAPER} fillOpacity={0.85} height={1.6} rx={0.8} width={12} x={4} y={3.2} />
+      <rect fill={PAPER} fillOpacity={0.85} height={1.6} rx={0.8} width={8} x={4} y={6.4} />
     </g>
   );
 }
@@ -91,29 +93,29 @@ export default function PrivacyStory({ saved }: PrivacyStoryProps) {
       <Box component="svg" viewBox="0 0 200 112" sx={{ display: "block", width: "100%", maxWidth: 300, height: "auto", mx: "auto" }}>
         {/* Your site */}
         <g transform="translate(10 12)">
-          <rect fill="#FFFFFF" height={44} rx={4} stroke={EDGE} width={62} />
-          <path d="M0 4 a4 4 0 0 1 4 -4 h54 a4 4 0 0 1 4 4 v7 h-62 Z" fill="rgba(7, 21, 34, 0.05)" />
+          <rect fill={PAPER} height={44} rx={4} stroke={EDGE} width={62} />
+          <path d="M0 4 a4 4 0 0 1 4 -4 h54 a4 4 0 0 1 4 4 v7 h-62 Z" fill={ink(0.05)} />
           {[6, 12, 18].map((cx) => (
-            <circle cx={cx} cy={5.5} fill="rgba(7, 21, 34, 0.2)" key={cx} r={1.6} />
+            <circle cx={cx} cy={5.5} fill={ink(0.2)} key={cx} r={1.6} />
           ))}
           <rect fill={LINE} height={3} rx={1.5} width={40} x={8} y={18} />
           <rect fill={LINE} height={3} rx={1.5} width={30} x={8} y={25} />
           <rect fill={LINE} height={3} rx={1.5} width={36} x={8} y={32} />
         </g>
-        <text fill="rgba(7, 21, 34, 0.55)" fontFamily="inherit" fontSize={6.4} fontWeight={600} textAnchor="middle" x={41} y={64}>
+        <text fill={NAME} fontFamily="inherit" fontSize={6.4} fontWeight={600} textAnchor="middle" x={41} y={64}>
           Your site
         </text>
 
         {/* Reinvent WP */}
         <path
           d="M138 50 h44 a10 10 0 0 0 1 -20 a14 14 0 0 0 -26 -6 a11 11 0 0 0 -19 7 a9.5 9.5 0 0 0 0 19 Z"
-          fill="#EAF3FC"
-          stroke="rgba(0, 73, 132, 0.35)"
+          fill="var(--rwpbot-cloud, #EAF3FC)"
+          stroke={brand(0.35)}
         />
         <text fill={BLUE} fontFamily="inherit" fontSize={8} fontWeight={700} textAnchor="middle" x={160} y={42}>
           R
         </text>
-        <text fill="rgba(7, 21, 34, 0.55)" fontFamily="inherit" fontSize={6.4} fontWeight={600} textAnchor="middle" x={160} y={64}>
+        <text fill={NAME} fontFamily="inherit" fontSize={6.4} fontWeight={600} textAnchor="middle" x={160} y={64}>
           Reinvent WP
         </text>
 
@@ -133,8 +135,8 @@ export default function PrivacyStory({ saved }: PrivacyStoryProps) {
         {saved && (
           <>
             {/* This site's database */}
-            <ellipse cx={41} cy={84} fill="#FFFFFF" rx={16} ry={3.5} stroke={EDGE} />
-            <path d="M25 84 V104 a16 3.5 0 0 0 32 0 V84" fill="#FFFFFF" stroke={EDGE} />
+            <ellipse cx={41} cy={84} fill={PAPER} rx={16} ry={3.5} stroke={EDGE} />
+            <path d="M25 84 V104 a16 3.5 0 0 0 32 0 V84" fill={PAPER} stroke={EDGE} />
             <Box component="g" sx={anim(save, 0)}>
               <rect fill={BLUE} fillOpacity={0.55} height={3} rx={1.5} width={20} x={31} y={60} />
             </Box>

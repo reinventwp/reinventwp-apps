@@ -5,18 +5,19 @@ import { Children, isValidElement, useEffect, useMemo, useRef, useState, type Re
 import strings from "../strings";
 import copyText from "./clipboard";
 import { highlight, languageOf, type TokenType } from "./highlight";
+import { PAPER, ink } from "./colors";
 
 /** Syntax colours, after GitHub's light theme, readable on the block's grey. */
 const COLOURS: Record<TokenType, string> = {
-  comment: "#6A737D",
-  keyword: "#D73A49",
-  string: "#22863A",
-  literal: "#005CC5",
-  number: "#005CC5",
-  function: "#6F42C1",
-  property: "#D73A49",
-  tag: "#22863A",
-  attr: "#6F42C1",
+  comment: "var(--rwpbot-code-comment, #6A737D)",
+  keyword: "var(--rwpbot-code-red, #D73A49)",
+  string: "var(--rwpbot-code-green, #22863A)",
+  literal: "var(--rwpbot-code-blue, #005CC5)",
+  number: "var(--rwpbot-code-blue, #005CC5)",
+  function: "var(--rwpbot-code-violet, #6F42C1)",
+  property: "var(--rwpbot-code-red, #D73A49)",
+  tag: "var(--rwpbot-code-green, #22863A)",
+  attr: "var(--rwpbot-code-violet, #6F42C1)",
 };
 const tokenColours = Object.fromEntries(Object.entries(COLOURS).map(([type, color]) => [`& .rwpbot-tk-${type}`, { color }]));
 
@@ -82,11 +83,11 @@ export default function CodeBlock({ children }: { children: ReactNode }) {
             top: 6,
             right: 6,
             opacity: { xs: 1, md: copied ? 1 : 0.6 },
-            bgcolor: "#FFFFFF",
-            border: "1px solid rgba(7, 21, 34, 0.12)",
+            bgcolor: PAPER,
+            border: `1px solid ${ink(0.12)}`,
             color: copied ? "success.main" : "text.secondary",
             transition: "opacity 0.15s ease",
-            "&:hover, &:focus": { bgcolor: "#FFFFFF", color: copied ? "success.main" : "primary.main" },
+            "&:hover, &:focus": { bgcolor: PAPER, color: copied ? "success.main" : "primary.main" },
           }}
         >
           {copied ? <CheckRoundedIcon sx={{ fontSize: 16 }} /> : <ContentCopyRoundedIcon sx={{ fontSize: 16 }} />}

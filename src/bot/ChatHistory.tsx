@@ -12,6 +12,7 @@ import { NEUTRAL_BORDER } from "../theme";
 import ButtonDialog from "./ButtonDialog";
 import { chatsApi, type ChatsConfig, type SavedChat } from "./chats";
 import { relativeTime, useNow } from "./time";
+import { PAPER, ink } from "./colors";
 
 interface ChatHistoryProps {
   config: ChatsConfig;
@@ -79,7 +80,7 @@ function HistoryList({ config, activeId, savedAt, onOpen, onActiveGone, close }:
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             inputProps={{ maxLength: 80, "aria-label": strings.ask_history_rename }}
-            sx={{ flex: 1, px: 1, py: 0.25, border: NEUTRAL_BORDER, borderRadius: "8px", fontSize: "0.9rem", bgcolor: "#FFFFFF" }}
+            sx={{ flex: 1, px: 1, py: 0.25, border: NEUTRAL_BORDER, borderRadius: "8px", fontSize: "0.9rem", bgcolor: PAPER }}
           />
           <Button type="submit" size="small" variant="contained" disableElevation disabled={!title.trim()}>
             {strings.ask_history_save}
@@ -114,8 +115,8 @@ function HistoryList({ config, activeId, savedAt, onOpen, onActiveGone, close }:
         sx={{
           position: "relative",
           borderRadius: "10px",
-          bgcolor: selected ? "rgba(7, 21, 34, 0.07)" : "transparent",
-          "&:hover": { bgcolor: "rgba(7, 21, 34, 0.05)" },
+          bgcolor: selected ? ink(0.07) : "transparent",
+          "&:hover": { bgcolor: ink(0.05) },
           "& .history-more": { opacity: 0 },
           "&:hover .history-more, & .history-more[aria-expanded='true'], & .history-more:focus-visible": { opacity: 1 },
           "@media (hover: none)": { "& .history-more": { opacity: 1 } },

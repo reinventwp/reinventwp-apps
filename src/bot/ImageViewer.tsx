@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type Poin
 import strings from "../strings";
 import { bindZoomInput } from "./zoomInput";
 import { clampPan, doubleClickScale, FIT, zoomAt, type Zoom } from "./zoomMath";
+import { PAPER } from "./colors";
 
 /**
  * An image shown full size; closes on the button, Escape or a click outside (task #1246):
@@ -115,7 +116,7 @@ export default function ImageViewer({ src, onClose, onDragStart }: { src: string
           aria-label={strings.ask_close}
           onClick={onClose}
           size="small"
-          sx={{ position: "absolute", top: -14, right: -14, zIndex: 1, bgcolor: "#FFFFFF", boxShadow: 2, "&:hover, &:focus": { bgcolor: "#FFFFFF", color: "primary.main" } }}
+          sx={{ position: "absolute", top: -14, right: -14, zIndex: 1, bgcolor: PAPER, boxShadow: 2, "&:hover, &:focus": { bgcolor: PAPER, color: "primary.main" } }}
         >
           <CloseRoundedIcon fontSize="small" />
         </IconButton>

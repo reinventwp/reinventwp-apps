@@ -5,6 +5,7 @@ import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import DialogBlur from "./DialogBlur";
 import { LIBRARY_PAGE, libraryImages, type LibraryImage, type RestGet } from "./siteImages";
+import { PAPER, ink } from "./colors";
 
 /**
  * The attach menu's "Choose from Media Library" (run 3, case 59): the site's newest images, searchable; the admin
@@ -86,10 +87,10 @@ export default function MediaPicker({ open, get, room, onClose, onPick }: { open
                 aria-label={item.title}
                 title={item.title}
                 onClick={() => toggle(item)}
-                sx={{ position: "relative", borderRadius: 1.5, overflow: "hidden", aspectRatio: "1", border: selected ? "2px solid" : NEUTRAL_BORDER, borderColor: selected ? "primary.main" : undefined, bgcolor: "rgba(7, 21, 34, 0.03)" }}
+                sx={{ position: "relative", borderRadius: 1.5, overflow: "hidden", aspectRatio: "1", border: selected ? "2px solid" : NEUTRAL_BORDER, borderColor: selected ? "primary.main" : undefined, bgcolor: ink(0.03) }}
               >
                 <Box component="img" src={item.thumb} alt={item.alt || item.title} loading="lazy" sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                {selected && <CheckCircleRoundedIcon sx={{ position: "absolute", top: 4, right: 4, fontSize: 20, color: "primary.main", bgcolor: "#FFFFFF", borderRadius: "50%" }} />}
+                {selected && <CheckCircleRoundedIcon sx={{ position: "absolute", top: 4, right: 4, fontSize: 20, color: "primary.main", bgcolor: PAPER, borderRadius: "50%" }} />}
               </ButtonBase>
             );
           })}

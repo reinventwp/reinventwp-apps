@@ -2,9 +2,10 @@ import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineR
 import { Box, Button } from "@mui/material";
 import strings, { RECEPTION_PHRASES } from "../strings";
 import SoulIntro from "./SoulIntro";
+import { PAPER, brand } from "./colors";
 
 /** Same surface as the chat (AssistantPanel CHAT_BG), so pressing Start only swaps the button for the chat. */
-const CHAT_BG = "#FFFFFF";
+const CHAT_BG = PAPER;
 
 /**
  * The chat before it starts, drawn into a host's spot that asked to wait (embed.ts `waitForStart`): the chat's own
@@ -33,7 +34,7 @@ export default function StartChat({ onStart, agentUrl }: { onStart: () => void; 
             px: 3.5,
             py: 1.1,
             // A slow breathing ring, so the one thing to press is easy to find; still for reduced motion.
-            "@keyframes rwpStartPulse": { "0%": { boxShadow: "0 0 0 0 rgba(0, 73, 132, 0.35)" }, "70%, 100%": { boxShadow: "0 0 0 14px rgba(0, 73, 132, 0)" } },
+            "@keyframes rwpStartPulse": { "0%": { boxShadow: `0 0 0 0 ${brand(0.35)}` }, "70%, 100%": { boxShadow: `0 0 0 14px ${brand(0)}` } },
             animation: "rwpStartPulse 2.4s ease-out infinite",
             "@media (prefers-reduced-motion: reduce)": { animation: "none" },
           }}

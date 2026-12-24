@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import type { HubApp } from "../types";
+import { PAPER } from "./colors";
 import type { BotConfig } from "./types";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,7 +84,7 @@ export default function FeedbackForm({ config, apps, draft, sent, onSent }: Feed
   };
 
   return (
-    <Box component="form" onSubmit={(event) => void submit(event)} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box component="form" onSubmit={(event) => void submit(event)} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: PAPER }}>
       <Stack spacing={1.25}>
         <Typography variant="subtitle2" component="p">
           {strings.feedback_title}

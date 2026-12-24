@@ -7,6 +7,9 @@ import useTypewriter from "./useTypewriter";
 const BLUE = "#2F80ED";
 const VIOLET = "#8B5CF6";
 const CYAN = "#22C3E6";
+/** The same two in letters: lighter on the dark chat (darkTheme.ts). */
+const TEXT_BLUE = `var(--rwpbot-soul-blue, ${BLUE})`;
+const TEXT_VIOLET = `var(--rwpbot-soul-violet, ${VIOLET})`;
 
 /** The AI Agent tone: blue to violet, used for the word "soul" and the panel title. */
 export const AGENT_BLUE = BLUE;
@@ -16,7 +19,7 @@ export const AGENT_BLUE = BLUE;
  * letters (still for people who prefer reduced motion). Used for "soul" and the panel title.
  */
 export const AGENT_SHIMMER = {
-  backgroundImage: `linear-gradient(90deg, ${BLUE}, ${VIOLET}, ${CYAN}, ${BLUE})`,
+  backgroundImage: `linear-gradient(90deg, ${TEXT_BLUE}, ${TEXT_VIOLET}, ${CYAN}, ${TEXT_BLUE})`,
   backgroundSize: "300% 100%",
   WebkitBackgroundClip: "text",
   backgroundClip: "text",

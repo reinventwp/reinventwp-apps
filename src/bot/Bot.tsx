@@ -1,6 +1,8 @@
+import GlobalStyles from "@mui/material/GlobalStyles";
 import { ThemeProvider } from "@mui/material/styles";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { darkStyles, darkTheme } from "./darkTheme";
 import { embedStore } from "./embed";
 import type { ChatMessage } from "./useAssistant";
 import strings from "../strings";
@@ -14,6 +16,7 @@ import AssistantPanel from "./AssistantPanel";
 import SettingsDialog from "./SettingsDialog";
 import StaleSaveDialog from "./StaleSaveDialog";
 import useDisplay from "./useDisplay";
+import useHostDark from "./useHostDark";
 import useAgentMode from "./useAgentMode";
 import type { BotAgentConfig, BotConfig } from "./types";
 import useApps from "./useApps";
@@ -69,6 +72,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   const hostWaits = useSyncExternalStore(embedStore.subscribe, embedStore.waitForStart, () => false);
   // A spot inside a normal page (the Apps page's front desk): the chat brings its own header there.
   const inline = useSyncExternalStore(embedStore.subscribe, embedStore.inline, () => false);
+  // The Apps page's spot after dark. Dialogs and menus opened from it are dark too: they share the theme.
+  const dark = useHostDark(host);
   const [started, setStarted] = useState(false);
   const gated = hosted && hostWaits && !started && !(pageAllows && asking);
   const engaged = !readOnly && (!waits || (hosted && !gated) || (pageAllows && asking));
@@ -179,7 +184,8 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   if (hosted) {
     // On a host page the floating ask bar and panel stay hidden; the chat lives in the host's layout.
     return (
-      <ThemeProvider theme={theme}>
+      <ThemeProvider theme={dark ? darkTheme : theme}>
+        {dark ? <GlobalStyles styles={darkStyles} /> : null}
         {settings}
         {host &&
           waiting &&

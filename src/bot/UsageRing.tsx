@@ -6,10 +6,11 @@ import type { HubApp } from "../types";
 import { suitePassStep } from "./agentLink";
 import { LINK_SX } from "./linkStyle";
 import { level, percent, resetLabel, ringShare, shareOf, type AssistantUsage, type UsageWindow } from "./usage";
+import { ink } from "./colors";
 
 const SUITE_URL = "https://reinventwp.com/suite";
-const COLOR = { ok: "#1976d2", near: "#b26a00", full: "#d32f2f" } as const;
-const TRACK = "rgba(7, 21, 34, 0.12)";
+const COLOR = { ok: "rgb(var(--rwpbot-brand, 25, 118, 210))", near: "var(--rwpbot-warning, #b26a00)", full: "var(--rwpbot-error, #d32f2f)" } as const;
+const TRACK = ink(0.12);
 
 /** The small ring: how full the window closest to its limit is. */
 function Ring({ share }: { share: number }) {
@@ -95,7 +96,7 @@ function HaveSuitePass({ apps }: { apps: HubApp[] }) {
  */
 function FreeSteps({ apps, paid }: { apps: HubApp[]; paid: boolean }) {
   return (
-    <Stack spacing={0.75} sx={{ pt: 1.25, borderTop: "1px solid rgba(7, 21, 34, 0.08)" }}>
+    <Stack spacing={0.75} sx={{ pt: 1.25, borderTop: `1px solid ${ink(0.08)}` }}>
       {!paid && (
         <Typography variant="caption" color="text.secondary">
           {strings.ask_usage_more}{" "}
@@ -127,7 +128,7 @@ export default function UsageRing({ usage, apps, paid = false }: { usage: Assist
           aria-label={strings.ask_usage_title}
           aria-haspopup="dialog"
           onClick={(event: MouseEvent<HTMLElement>) => setAnchor(event.currentTarget)}
-          sx={{ p: 0.5, borderRadius: "50%", "&:hover, &:focus-visible": { bgcolor: "rgba(7, 21, 34, 0.06)" } }}
+          sx={{ p: 0.5, borderRadius: "50%", "&:hover, &:focus-visible": { bgcolor: ink(0.06) } }}
         >
           <Ring share={share} />
         </ButtonBase>

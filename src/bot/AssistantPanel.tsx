@@ -64,15 +64,16 @@ import type { HubApp } from "../types";
 import type { BotAgentConfig, BotConfig } from "./types";
 import type { AssistantSource, AssistantSuggestion, ChatMessage, LiveReply } from "./useAssistant";
 import { timingLine } from "./timings";
+import { PAPER, ink, paper } from "./colors";
 
 /** Width of the panel on wide screens until the admin drags its edge (placement.ts); the page makes room for it. */
 export const PANEL_WIDTH = BESIDE_DEFAULT_WIDTH;
 
 /** Chat background: white, like the hub cards; the composer box keeps its border. */
-const CHAT_BG = "#FFFFFF";
+const CHAT_BG = PAPER;
 
 /** Header: a little darker than the chat, so the title bar reads as its own strip. */
-const HEADER_BG = "#EEEEEB";
+const HEADER_BG = "var(--rwpbot-header, #EEEEEB)";
 const HEADER_BG_HOVER = "#E4E4E0";
 
 /** Space between the floating panel ("Over the page") and the window edges, in px. */
@@ -211,7 +212,7 @@ function SuggestionCard({ suggestion, apps }: { suggestion: AssistantSuggestion;
   );
 
   return (
-    <Box sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: PAPER }}>
       {icon ? (
         <Stack direction="row" spacing={1.25} alignItems="flex-start">
           <Box
@@ -267,7 +268,7 @@ function Sources({ sources, label, wpAdmin }: { sources: AssistantSource[]; labe
       <ButtonBase
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        sx={{ gap: 0.5, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "text.secondary", "&:hover, &:focus-visible": { color: "text.primary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
+        sx={{ gap: 0.5, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "text.secondary", "&:hover, &:focus-visible": { color: "text.primary", bgcolor: ink(0.04) } }}
       >
         <Typography variant="caption" sx={{ fontSize: "0.8rem" }}>
           {label}
@@ -372,7 +373,7 @@ function Message({ message, apps, config, draft, onFeedbackSent, now, onView, on
     const quoted = splitQuote(message.content);
     return (
       <Stack alignItems="flex-end" spacing={0.25} sx={showActionsOnHover}>
-        <Box sx={{ alignSelf: "flex-end", maxWidth: "85%", px: 1.5, py: 1, borderRadius: 2, bgcolor: "rgba(7, 21, 34, 0.05)" }}>
+        <Box sx={{ alignSelf: "flex-end", maxWidth: "85%", px: 1.5, py: 1, borderRadius: 2, bgcolor: ink(0.05) }}>
           {Boolean(message.images?.length) && (
             <Stack direction="row" spacing={0.75} sx={{ mb: message.content ? 0.75 : 0, justifyContent: "flex-end" }}>
               {message.images?.map((src, index) => (
@@ -771,7 +772,7 @@ export default function AssistantPanel({
                 top: 0,
                 left: 0,
                 right: 0,
-                ...(!isPhone && !inline && { "&:hover": { bgcolor: "rgba(7, 21, 34, 0.04)" } }),
+                ...(!isPhone && !inline && { "&:hover": { bgcolor: ink(0.04) } }),
               }
             : {
                 // In a chat it is its own, darker strip.
@@ -788,7 +789,7 @@ export default function AssistantPanel({
                   right: 0,
                   top: "100%",
                   height: 20,
-                  background: `linear-gradient(to top, rgba(255, 255, 255, 0), ${CHAT_BG})`,
+                  background: `linear-gradient(to top, ${paper(0)}, ${CHAT_BG})`,
                   pointerEvents: "none",
                 },
               }),
@@ -914,9 +915,9 @@ export default function AssistantPanel({
                   sx={{
                     height: "auto",
                     py: 0.5,
-                    bgcolor: "rgba(255, 255, 255, 0.7)",
+                    bgcolor: paper(0.7),
                     backdropFilter: "blur(6px)",
-                    "&:hover, &:focus-visible": { bgcolor: "#FFFFFF", borderColor: "primary.main" },
+                    "&:hover, &:focus-visible": { bgcolor: PAPER, borderColor: "primary.main" },
                     // chipClasses carries the bot's class prefix (rwpbot-MuiChip-label).
                     [`& .${chipClasses.label}`]: { whiteSpace: "normal" },
                   }}
@@ -996,9 +997,9 @@ export default function AssistantPanel({
             minWidth: 0,
             textTransform: "none",
             fontWeight: 600,
-            bgcolor: "#1F2328",
+            bgcolor: "var(--rwpbot-tip, #1F2328)",
             boxShadow: "0 4px 14px rgba(7, 21, 34, 0.25)",
-            "&:hover": { bgcolor: "#000000" },
+            "&:hover": { bgcolor: "var(--rwpbot-tip-hover, #000000)" },
           }}
         >
           {strings.ask_reply}
@@ -1021,22 +1022,22 @@ export default function AssistantPanel({
             right: 0,
             top: -20,
             height: 20,
-            background: `linear-gradient(to bottom, rgba(255, 255, 255, 0), ${CHAT_BG})`,
+            background: `linear-gradient(to bottom, ${paper(0)}, ${CHAT_BG})`,
             pointerEvents: "none",
           },
         }}
       >
         <Box
           sx={{
-            bgcolor: "#FFFFFF",
-            border: "1px solid rgba(7, 21, 34, 0.12)",
+            bgcolor: PAPER,
+            border: `1px solid ${ink(0.12)}`,
             borderRadius: "20px",
             px: 0.75,
             py: 0.75,
             boxShadow: "0 4px 20px rgba(7, 21, 34, 0.05)",
             transition: "box-shadow 0.2s ease, border-color 0.2s ease",
-            "&:hover": { borderColor: "rgba(7, 21, 34, 0.2)" },
-            "&:focus-within": { borderColor: "rgba(7, 21, 34, 0.24)", boxShadow: "0 6px 28px rgba(7, 21, 34, 0.11)" },
+            "&:hover": { borderColor: ink(0.2) },
+            "&:focus-within": { borderColor: ink(0.24), boxShadow: "0 6px 28px rgba(7, 21, 34, 0.11)" },
           }}
         >
           {quote && (
@@ -1154,8 +1155,8 @@ export default function AssistantPanel({
                       height: 34,
                       borderRadius: "10px",
                       color: "text.primary",
-                      "&:hover, &:focus-visible": { bgcolor: "rgba(7, 21, 34, 0.06)", color: "text.primary" },
-                      "&.Mui-disabled": { color: "rgba(7, 21, 34, 0.3)" },
+                      "&:hover, &:focus-visible": { bgcolor: ink(0.06), color: "text.primary" },
+                      "&.Mui-disabled": { color: ink(0.3) },
                     }}
                   >
                     <KeyboardReturnRoundedIcon sx={{ fontSize: 22 }} />

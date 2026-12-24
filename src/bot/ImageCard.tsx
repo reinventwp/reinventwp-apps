@@ -29,6 +29,7 @@ import {
   type ImageLock,
   type SavedImage,
 } from "./chatImages";
+import { PAPER, ink } from "./colors";
 import type { BotAgentConfig } from "./types";
 
 const SUITE_URL = "https://reinventwp.com/suite";
@@ -52,7 +53,7 @@ function Picture({ src, alt, label, onView, onDragStart }: { src: string; alt: s
             alt={alt}
             draggable={Boolean(onDragStart)}
             onDragStart={onDragStart}
-            sx={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 1.5, border: NEUTRAL_BORDER, bgcolor: "rgba(7, 21, 34, 0.03)", cursor: onDragStart ? "grab" : "zoom-in" }}
+            sx={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 1.5, border: NEUTRAL_BORDER, bgcolor: ink(0.03), cursor: onDragStart ? "grab" : "zoom-in" }}
           />
         </ButtonBase>
       </Tooltip>
@@ -208,7 +209,7 @@ export function ImageCard({
   };
   const before = image.kind === "retouched" ? image.before : undefined;
   return (
-    <Box role="group" aria-label={image.title} data-rwpbot-image={image.kind} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box role="group" aria-label={image.title} data-rwpbot-image={image.kind} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: PAPER }}>
       <Stack direction="row" spacing={1}>
         {before && <Picture src={before.src} alt={before.title ?? ""} label={strings.image_before} onView={setViewing} />}
         <Picture src={image.src} alt={image.alt} label={before ? strings.image_after : undefined} onView={setViewing} onDragStart={dragOK ? onDragStart : undefined} />
@@ -317,7 +318,7 @@ export function LockedImageCard({ lock, apps, paid = false }: { lock?: ImageLock
   const title = { suite_pass_required: strings.image_locked_title, image_quota_used: strings.image_locked_quota_title, images_off: strings.image_locked_off_title, images_unavailable: strings.image_locked_unavailable_title }[code];
   const suite = code === "suite_pass_required";
   return (
-    <Box role="group" aria-label={title} data-rwpbot-image="locked" data-rwpbot-lock={code} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: "#FFFFFF" }}>
+    <Box role="group" aria-label={title} data-rwpbot-image="locked" data-rwpbot-lock={code} sx={{ border: NEUTRAL_BORDER, borderRadius: 2, p: 1.5, bgcolor: PAPER }}>
       <Stack direction="row" spacing={0.75} alignItems="center">
         <LockRoundedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>

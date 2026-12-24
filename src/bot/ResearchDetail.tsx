@@ -9,6 +9,7 @@ import strings from "../strings";
 import type { HubApp } from "../types";
 import type { AssistantResearch } from "./useAssistant";
 import { LINK_SX } from "./linkStyle";
+import { ink } from "./colors";
 
 /** "%d search…" with the singular or plural string. */
 const count = (n: number, one: string, many: string) => (n === 1 ? one : many).replace("%d", String(n));
@@ -40,7 +41,7 @@ export default function ResearchDetail({ research, apps }: { research: Assistant
         aria-expanded={open}
         aria-controls={panelId}
         title={summary}
-        sx={{ gap: 0.75, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "rgba(7, 21, 34, 0.45)", "&:hover, &:focus-visible": { color: "text.secondary", bgcolor: "rgba(7, 21, 34, 0.04)" } }}
+        sx={{ gap: 0.75, borderRadius: 1, px: 0.5, py: 0.25, ml: -0.5, color: "var(--rwpbot-faint, rgba(7, 21, 34, 0.45))", "&:hover, &:focus-visible": { color: "text.secondary", bgcolor: ink(0.04) } }}
       >
         <TravelExploreRoundedIcon sx={{ fontSize: 16 }} />
         <Typography variant="caption" sx={{ fontSize: "0.8rem" }}>
@@ -49,7 +50,7 @@ export default function ResearchDetail({ research, apps }: { research: Assistant
         <ExpandMoreRoundedIcon sx={{ fontSize: 18, transition: "transform 150ms ease", transform: open ? "rotate(180deg)" : "none" }} />
       </ButtonBase>
       <Collapse in={open} id={panelId}>
-        <Stack component="ol" spacing={1} sx={{ listStyle: "none", m: 0, mt: 0.75, ml: 0.75, pl: 1.5, py: 0.25, borderLeft: "2px solid rgba(7, 21, 34, 0.1)" }}>
+        <Stack component="ol" spacing={1} sx={{ listStyle: "none", m: 0, mt: 0.75, ml: 0.75, pl: 1.5, py: 0.25, borderLeft: `2px solid ${ink(0.1)}` }}>
           {research.searches.map((search, index) => (
             <Box component="li" key={index}>
               <Stack direction="row" spacing={0.75} alignItems="center">

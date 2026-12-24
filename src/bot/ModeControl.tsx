@@ -5,9 +5,10 @@ import { useState, type MouseEvent } from "react";
 import strings from "../strings";
 import DialogBlur from "./DialogBlur";
 import { modeOptions, type AgentMode, type AgentModeSetting } from "./useAgentMode";
+import { ink } from "./colors";
 
 /** The not-ready note's plain background (operator, 12-05: "no need the warning color" anywhere in the control). */
-const NOTE_BG = "rgba(7, 21, 34, 0.05)";
+const NOTE_BG = ink(0.05);
 
 /** Auto or Bypass is chosen but can't work now (no Undo): every change asks until then. */
 export function modeWaiting(mode: AgentModeSetting["state"]): boolean {
@@ -56,7 +57,7 @@ export default function ModeControl({ mode }: { mode: AgentModeSetting }) {
             whiteSpace: "nowrap",
             color: "text.secondary",
             bgcolor: "transparent",
-            "&:hover, &:focus-visible": { bgcolor: "rgba(7, 21, 34, 0.06)" },
+            "&:hover, &:focus-visible": { bgcolor: ink(0.06) },
           }}
         >
           {waiting && <Box component="span" aria-hidden sx={{ width: 6, height: 6, mr: 0.5, borderRadius: "50%", bgcolor: "text.disabled", flexShrink: 0 }} />}

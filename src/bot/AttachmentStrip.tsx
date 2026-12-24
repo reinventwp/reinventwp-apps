@@ -5,6 +5,7 @@ import strings from "../strings";
 import { NEUTRAL_BORDER } from "../theme";
 import type { PreparedImage } from "./images";
 import { fileSummary, type PreparedFile } from "./textFile";
+import { PAPER } from "./colors";
 
 interface AttachmentStripProps {
   images: PreparedImage[];
@@ -24,7 +25,7 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
         aria-label={strings.ask_remove_image}
         onClick={onClick}
         size="small"
-        sx={{ position: "absolute", top: -8, right: -8, p: 0.25, bgcolor: "#FFFFFF", border: NEUTRAL_BORDER, "&:hover, &:focus": { bgcolor: "#FFFFFF", color: "primary.main" } }}
+        sx={{ position: "absolute", top: -8, right: -8, p: 0.25, bgcolor: PAPER, border: NEUTRAL_BORDER, "&:hover, &:focus": { bgcolor: PAPER, color: "primary.main" } }}
       >
         <CloseRoundedIcon sx={{ fontSize: 14 }} />
       </IconButton>
@@ -39,7 +40,7 @@ export function FileChip({ name, summary, onClick }: { name: string; summary: st
       onClick={onClick}
       disabled={!onClick}
       title={onClick ? strings.ask_view_file : name}
-      sx={{ alignItems: "center", gap: 1, px: 1.25, py: 0.75, maxWidth: 260, border: NEUTRAL_BORDER, borderRadius: 1.5, bgcolor: "#FFFFFF", textAlign: "left", "&:hover, &:focus-visible": { borderColor: "primary.main" } }}
+      sx={{ alignItems: "center", gap: 1, px: 1.25, py: 0.75, maxWidth: 260, border: NEUTRAL_BORDER, borderRadius: 1.5, bgcolor: PAPER, textAlign: "left", "&:hover, &:focus-visible": { borderColor: "primary.main" } }}
     >
       <DescriptionOutlinedIcon sx={{ fontSize: 20, color: "primary.main", flexShrink: 0 }} />
       <Box sx={{ minWidth: 0 }}>

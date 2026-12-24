@@ -1,7 +1,7 @@
 /*
  * The hub's colours in the light of the person's hour (procedure plugin-design-system, override/immersive.md), adapted from
  * Media Cleanup's template/theme/tokens.ts. Reinvent WP blue is the hub's own colour; the hour decides the light on it.
- * The assistant (bot.js) has its own look and uses none of this.
+ * The assistant (bot.js) has its own look; only its chat in the hub's card takes the dark set (../bot/darkTheme.ts).
  */
 
 /** The hour's own colours come from engine.ts as "r,g,b". Paper is white warmed by the sun, or the night sky a little lifted. */

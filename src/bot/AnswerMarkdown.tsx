@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import CodeBlock from "./CodeBlock";
 import hubApps from "../apps";
 import { LINK_SX } from "./linkStyle";
+import { ink } from "./colors";
 
 /** A cell's text, for telling short values ("4.1 MB", "wp_options") from sentences. */
 export function cellText(children: ReactNode): string {
@@ -62,7 +63,7 @@ const componentsFor = (wpAdmin: boolean): Components => ({
   ),
   // A table wider than the panel scrolls sideways inside the answer (run 3, case 45: the narrow panel crushed it).
   table: ({ children }) => (
-    <Box sx={{ overflowX: "auto", my: 1, border: "1px solid rgba(7, 21, 34, 0.12)", borderRadius: 2 }}>
+    <Box sx={{ overflowX: "auto", my: 1, border: `1px solid ${ink(0.12)}`, borderRadius: 2 }}>
       <table>{children}</table>
     </Box>
   ),
@@ -97,27 +98,27 @@ export default function AnswerMarkdown({ text, wpAdmin = false }: { text: string
           px: 0.5,
           py: 0.125,
           borderRadius: 1,
-          bgcolor: "rgba(7, 21, 34, 0.06)",
+          bgcolor: ink(0.06),
         },
         "& pre": {
           my: 1,
           p: 1.5,
           borderRadius: 2,
-          bgcolor: "rgba(7, 21, 34, 0.05)",
+          bgcolor: ink(0.05),
           overflowX: "auto",
           overflowWrap: "normal",
         },
         // Comparison tables (prices, plans, limits): compact, header bold, numbers right-aligned.
         "& table": { width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", lineHeight: 1.45 },
         // Inside a table words never break in the middle: a column too wide makes the table scroll sideways instead.
-        "& th, & td": { px: 1.25, py: 0.75, textAlign: "left", borderBottom: "1px solid rgba(7, 21, 34, 0.08)", verticalAlign: "top", overflowWrap: "normal", wordBreak: "normal" },
-        "& th": { fontWeight: 600, bgcolor: "rgba(7, 21, 34, 0.04)", whiteSpace: "nowrap" },
+        "& th, & td": { px: 1.25, py: 0.75, textAlign: "left", borderBottom: `1px solid ${ink(0.08)}`, verticalAlign: "top", overflowWrap: "normal", wordBreak: "normal" },
+        "& th": { fontWeight: 600, bgcolor: ink(0.04), whiteSpace: "nowrap" },
         "& td.rwpbot-cell-short": { whiteSpace: "nowrap" },
         "& td:not(.rwpbot-cell-short)": { minWidth: "11em" },
         "& tbody tr:last-of-type td": { borderBottom: 0 },
         // The row under the pointer gets a soft tint, so a price row is easy to follow across the columns.
         "& tbody tr": { transition: "background-color 120ms ease" },
-        "& tbody tr:hover": { bgcolor: "rgba(7, 21, 34, 0.035)" },
+        "& tbody tr:hover": { bgcolor: ink(0.035) },
         "& td:not(:first-of-type), & th:not(:first-of-type)": { textAlign: "right" },
         "& td:not(:first-of-type):not(.rwpbot-cell-short)": { textAlign: "left" },
         "& pre code": { p: 0, bgcolor: "transparent", fontSize: "0.8rem", lineHeight: 1.5, whiteSpace: "pre" },

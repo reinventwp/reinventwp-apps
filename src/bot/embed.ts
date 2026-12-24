@@ -13,6 +13,8 @@
  *                                                      // admin presses it (the Apps page's receptionist).
  *                                                      // `inline`: the element is a spot inside a normal page: after
  *                                                      // unmount the floating assistant shows again.
+ *                                                      // The element's data-rwpbot-theme="dark" draws the chat in the
+ *                                                      // hub's dark colours (darkTheme.ts); it may change at any time.
  *   window.reinventwpBotApi.newChat()                  // starts a new conversation (the host's "New chat")
  *   window.reinventwpBotApi.openChat(id)               // opens a chat saved in WordPress (AI Agent)
  *   window.reinventwpBotApi.load(messages)             // shows a conversation the host has

@@ -1,5 +1,6 @@
 import { Box, ButtonBase, Typography } from "@mui/material";
 import type { ReactNode } from "react";
+import { BRAND, PAPER, brand, ink } from "./colors";
 import type { PanelMode, Placement } from "./placement";
 
 /**
@@ -292,16 +293,16 @@ export function OptionCard({
         textAlign: "left",
         p: 1,
         borderRadius: "12px",
-        border: selected ? `2px solid ${INK}` : "2px solid rgba(7, 21, 34, 0.1)",
-        bgcolor: selected ? "rgba(0, 73, 132, 0.04)" : "#FFFFFF",
+        border: selected ? `2px solid ${BRAND}` : `2px solid ${ink(0.1)}`,
+        bgcolor: selected ? brand(0.04) : PAPER,
         transition: "border-color 0.15s ease, background-color 0.15s ease",
-        "&:hover": { borderColor: selected ? INK : "rgba(7, 21, 34, 0.25)" },
-        "&.Mui-focusVisible": { outline: `2px solid ${INK}`, outlineOffset: 2 },
+        "&:hover": { borderColor: selected ? BRAND : ink(0.25) },
+        "&.Mui-focusVisible": { outline: `2px solid ${BRAND}`, outlineOffset: 2 },
         "&.Mui-disabled": { opacity: 0.55 },
       }}
     >
       {preview}
-      <Typography variant="body2" sx={{ fontWeight: 600, mt: 1, color: selected ? INK : "text.primary" }}>
+      <Typography variant="body2" sx={{ fontWeight: 600, mt: 1, color: selected ? BRAND : "text.primary" }}>
         {label}
       </Typography>
       {help && (

@@ -43,7 +43,7 @@ export const sectionSurface = {
   boxShadow: "none",
 } as const;
 
-/** Thin neutral border used inside the panel. */
-export const NEUTRAL_BORDER = "1px solid rgba(7, 21, 34, 0.1)";
+/** Thin neutral border used inside the panel; the variable: bot/darkTheme.ts. */
+export const NEUTRAL_BORDER = "1px solid var(--rwpbot-border, rgba(7, 21, 34, 0.1))";
 
 export default theme;
