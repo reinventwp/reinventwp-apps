@@ -2,11 +2,12 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import { Box, Chip, CircularProgress, GlobalStyles, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import AppCard from "./AppCard";
 import SuitePassBadge from "./SuitePassBadge";
 import { announceApp, UpdateAppContext } from "./appSwitch";
 import { categoryLook } from "./categoryLook";
+import { refreshApps } from "./refreshApps";
 import Intro from "./Intro";
 import Receptionist, { hasAssistant } from "./Receptionist";
 import Summary from "./Summary";
@@ -52,16 +53,59 @@ function CardGrid({ apps }: { apps: HubApp[] }) {
   );
 }
 
-function SectionTitle({ id, title, intro }: { id: string; title: string; intro: string }) {
+/** `action` stands at the other end of the title's line. */
+function SectionTitle({ id, title, intro, action }: { id: string; title: string; intro?: string; action?: ReactNode }) {
   return (
-    <Box sx={{ mb: 2 }}>
-      <Typography id={id} variant="h6" component="h2" sx={{ scrollMarginTop: SCROLL_MARGIN }}>
-        {title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {intro}
-      </Typography>
-    </Box>
+    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 2 }}>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography id={id} variant="h6" component="h2" sx={{ scrollMarginTop: SCROLL_MARGIN }}>
+          {title}
+        </Typography>
+        {intro && (
+          <Typography variant="body2" color="text.secondary">
+            {intro}
+          </Typography>
+        )}
+      </Box>
+      {action}
+    </Stack>
+  );
+}
+
+interface RefreshProps {
+  href: string;
+  onApps: (apps: HubApp[]) => void;
+}
+
+/** Gets the newest list of apps in the background; only the cards change. When that doesn't work, its link loads the page again. */
+function RefreshButton({ href, onApps }: RefreshProps) {
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async (event: MouseEvent) => {
+    // A new tab or window is the browser's business.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (refreshing) return;
+    setRefreshing(true);
+    const apps = await refreshApps(href);
+    if (!apps) {
+      window.location.assign(href);
+      return;
+    }
+    onApps(apps);
+    setRefreshing(false);
+  };
+  return (
+    <Tooltip title={strings.refresh_hint}>
+      <IconButton
+        aria-label={strings.refresh_hint}
+        href={href}
+        onClick={refresh}
+        aria-busy={refreshing}
+        sx={{ borderRadius: 2, color: "text.primary", flexShrink: 0 }}
+      >
+        {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
+      </IconButton>
+    </Tooltip>
   );
 }
 
@@ -140,7 +184,7 @@ function YourApps({ apps }: { apps: HubApp[] }) {
 }
 
 /** The other apps the site doesn't have, with chips that filter them by category. */
-function MoreApps({ apps }: { apps: HubApp[] }) {
+function MoreApps({ apps, refresh }: { apps: HubApp[]; refresh: RefreshProps }) {
   const [picked, setPicked] = useState<string | null>(null);
   if (!apps.length) return null;
   const chips = hubApps.chips(apps, strings.all);
@@ -149,7 +193,7 @@ function MoreApps({ apps }: { apps: HubApp[] }) {
   const category = hubApps.selectedCategory(chips, picked);
   return (
     <Box component="section" aria-labelledby="rwp-more-apps">
-      <SectionTitle id="rwp-more-apps" title={strings.more_apps} intro={strings.more_apps_intro} />
+      <SectionTitle id="rwp-more-apps" title={strings.more_apps} action={<RefreshButton {...refresh} />} />
       {filtered && <CategoryChips apps={apps} category={category} onChange={setPicked} />}
       <CardGrid apps={filtered ? hubApps.inCategory(apps, category) : apps} />
     </Box>
@@ -261,9 +305,16 @@ export default function App({ data }: { data: HubData }) {
     setApps((current) => current.map((item) => (item.slug === app.slug ? app : item)));
     announceApp(app);
   }, []);
+  const refresh: RefreshProps = {
+    href: data.refresh_url,
+    onApps: (fresh) => {
+      // An app switched on or off elsewhere in the meantime: the assistant hears of it too.
+      fresh.filter((app) => apps.some((old) => old.slug === app.slug && old.state !== app.state)).forEach(announceApp);
+      setApps(fresh);
+    },
+  };
   const { installed, mustHave, more } = hubApps.sections(apps);
   const showSuite = data.show_suite !== false;
-  const [refreshing, setRefreshing] = useState(false);
   const noticesAbove = useNoticesAbove();
   const reduce = useReducedMotion();
   const { dark } = useSun();
@@ -277,6 +328,8 @@ export default function App({ data }: { data: HubData }) {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("refresh") !== "1" && url.searchParams.get("intro") !== "1") return;
+    // The refresh button stands beside that list: come back to it, not to the top.
+    if (url.searchParams.get("refresh") === "1") document.getElementById("rwp-more-apps")?.scrollIntoView({ block: "start" });
     ["refresh", "_wpnonce", "intro"].forEach((name) => url.searchParams.delete(name));
     window.history.replaceState(null, "", url);
   }, []);
@@ -349,17 +402,8 @@ export default function App({ data }: { data: HubData }) {
             <Stack direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap" justifyContent={{ sm: "flex-end" }}>
               {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
               <ModeSwitch />
-              <Tooltip title={strings.refresh_hint}>
-                <IconButton
-                  aria-label={strings.refresh_hint}
-                  href={data.refresh_url}
-                  onClick={() => setRefreshing(true)}
-                  disabled={refreshing}
-                  sx={{ borderRadius: 2, color: "text.primary" }}
-                >
-                  {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
-                </IconButton>
-              </Tooltip>
+              {/* It belongs to the list of more apps; a site that has them all keeps it here. */}
+              {!more.length && <RefreshButton {...refresh} />}
             </Stack>
           </Stack>
 
@@ -399,7 +443,7 @@ export default function App({ data }: { data: HubData }) {
             <Stack {...rise(0.24)} component={motion.div} spacing={5} sx={{ gridArea: "lists", minWidth: 0 }}>
               <UpdateAppContext.Provider value={updateApp}>
                 <MustHave apps={mustHave} />
-                <MoreApps apps={more} />
+                <MoreApps apps={more} refresh={refresh} />
                 <YourApps apps={installed} />
               </UpdateAppContext.Provider>
             </Stack>
