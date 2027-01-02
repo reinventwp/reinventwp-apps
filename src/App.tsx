@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import AppCard from "./AppCard";
 import SuitePassBadge from "./SuitePassBadge";
 import { announceApp, UpdateAppContext } from "./appSwitch";
+import { categoryLook } from "./categoryLook";
 import Intro from "./Intro";
 import Receptionist, { hasAssistant } from "./Receptionist";
 import Summary from "./Summary";
@@ -75,22 +76,47 @@ function MustHave({ apps }: { apps: HubApp[] }) {
   );
 }
 
-/** Chips that filter a list of apps by category: each category with its count, then "All" last. */
+/** The category chips are solid pills with a soft shadow all around, no outline (operator, 2 Jan 2027). */
+const CHIP_SHADOW = "0 2px 12px rgba(0,0,0,0.12), 0 0 2px rgba(0,0,0,0.08)";
+/** On the dark page a shadow hardly shows, so the pill itself is lighter there. */
+const chipPaper = (dark: boolean) => ({
+  backgroundColor: dark ? `color-mix(in srgb, ${tokens.color.group} 84%, #FFFFFF)` : tokens.color.group,
+  "&:hover, &.Mui-focusVisible": { backgroundColor: dark ? `color-mix(in srgb, ${tokens.color.group} 74%, #FFFFFF)` : tokens.color.segment },
+  // High contrast modes drop shadows: the edge comes back there.
+  "@media (forced-colors: active), (prefers-contrast: more)": { border: `1px solid ${tokens.color.separator}` },
+});
+
+/** Chips that filter a list of apps by category: each category with its icon and count, then "All" last. */
 function CategoryChips({ apps, category, onChange }: { apps: HubApp[]; category: string; onChange: (category: string) => void }) {
+  const { dark } = useSun();
   return (
-    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
-      {hubApps.chips(apps, strings.all).map((chip) => (
-        <Chip
-          key={chip.value || "all"}
-          label={`${chip.label}  ${chip.count}`}
-          clickable
-          color={category === chip.value ? "primary" : "default"}
-          variant={category === chip.value ? "filled" : "outlined"}
-          onClick={() => onChange(chip.value)}
-          aria-pressed={category === chip.value}
-          sx={{ fontWeight: 600, whiteSpace: "pre" }}
-        />
-      ))}
+    <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mb: 3 }}>
+      {hubApps.chips(apps, strings.all).map((chip) => {
+        const chosen = category === chip.value;
+        const { Icon, onLight, onDark } = categoryLook(chip.value);
+        return (
+          <Chip
+            key={chip.value || "all"}
+            label={`${chip.label}  ${chip.count}`}
+            icon={<Icon />}
+            clickable
+            color={chosen ? "primary" : "default"}
+            onClick={() => onChange(chip.value)}
+            aria-pressed={chosen}
+            // The chosen chip is dark on the light page and light on the dark one.
+            sx={{
+              ...(!chosen && chipPaper(dark)),
+              boxShadow: CHIP_SHADOW,
+              "&:active": { boxShadow: CHIP_SHADOW },
+              fontWeight: 600,
+              height: 36,
+              px: 0.5,
+              whiteSpace: "pre",
+              "& .MuiChip-icon": { color: chosen === dark ? onLight : onDark, fontSize: 20 },
+            }}
+          />
+        );
+      })}
     </Stack>
   );
 }

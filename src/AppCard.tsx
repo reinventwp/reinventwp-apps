@@ -36,6 +36,16 @@ const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
 /** Cards whose background is strong colour: their grey text goes near-black so it stays readable on it. */
 const ON_COLOUR = new Set(["natural-text-to-speech"]);
 
+/** Install and Get it wear the card's text colour. wp-admin's "a:hover, a:focus { color }" outranks MUI's classes. */
+const INHERIT = {
+  flexShrink: 0,
+  minWidth: 0,
+  px: 0.75,
+  "& .MuiButton-startIcon": { ml: 0, mr: 0.375 },
+  "& .MuiButton-endIcon": { ml: 0.375, mr: 0 },
+  "&, &:hover, &:focus, &:active": { color: "inherit" },
+} as const;
+
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
 export default function AppCard({ app }: AppCardProps) {
   const action = hubApps.action(app);
@@ -78,11 +88,12 @@ export default function AppCard({ app }: AppCardProps) {
         p: 3,
         borderRadius: 2,
         ...surface,
-        // The settings and power icons beside the name show under the pointer or the keyboard (operator, 2 Jan 2027).
+        // The line under the name, and the settings and power icons beside it, show under the pointer or the keyboard (operator, 2 Jan 2027).
         // A touch screen has no pointer: there they always show.
         ...(!busy && {
           "@media (hover: hover)": {
             "&:not(:hover):not(:has(:focus-visible)) [data-card-switch]": { opacity: 0 },
+            "&:not(:hover):not(:has(:focus-visible)) h3 a": { textDecorationColor: "transparent" },
           },
         }),
         // A flagship card's background sits behind everything else in the card.
@@ -100,7 +111,7 @@ export default function AppCard({ app }: AppCardProps) {
         </Box>
       )}
 
-      {/* The name, and at the other end of its line the app's settings and its power button (operator, 2 Jan 2027). */}
+      {/* The name, and at the other end of its line what you can do with the app (operator, 2 Jan 2027). */}
       <Stack data-card-content direction="row" alignItems="center" justifyContent="space-between" spacing={0.75} sx={{ minHeight: 34 }}>
         <Typography variant="h6" component="h3" sx={{ lineHeight: 1.3, minWidth: 0 }}>
           {app.learn_url ? (
@@ -148,45 +159,33 @@ export default function AppCard({ app }: AppCardProps) {
             </Tooltip>
           </Stack>
         )}
+        {/* An app the site doesn't have: its button stands there too, always visible. */}
+        {!power && app.coming_soon && (
+          <Button variant="outlined" size="small" disabled sx={{ flexShrink: 0 }}>
+            {strings.coming_soon}
+          </Button>
+        )}
+        {/* "Get it", not on WordPress.org yet: a link to the plugin's page on reinventwp.com, which offers the zip; the hub never downloads or installs it. */}
+        {!power && action && (
+          <Button
+            variant={action.variant}
+            color="inherit"
+            size="small"
+            disableElevation
+            href={action.href}
+            aria-label={`${action.label}: ${app.name}`}
+            startIcon={action.install ? <DownloadRoundedIcon /> : undefined}
+            {...(action.external && { target: "_blank", rel: "noopener noreferrer", endIcon: <OpenInNewRoundedIcon /> })}
+            sx={INHERIT}
+          >
+            {action.label}
+          </Button>
+        )}
       </Stack>
 
       <Typography data-card-content variant="body2" sx={{ flexGrow: 1, color: quietText }}>
         {app.description}
       </Typography>
-
-      {/* Only for an app the site doesn't have. */}
-      {!power && (action || app.coming_soon) && (
-        <Stack data-card-content direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-          {app.coming_soon && (
-            <Button variant="outlined" disabled>
-              {strings.coming_soon}
-            </Button>
-          )}
-          {action && !action.external && (
-            <Button
-              variant={action.variant}
-              disableElevation
-              href={action.href}
-              startIcon={action.install ? <DownloadRoundedIcon /> : undefined}
-            >
-              {action.label}
-            </Button>
-          )}
-          {/* Not on WordPress.org yet: a link to the plugin's page on reinventwp.com, which offers the zip; the hub never downloads or installs it. */}
-          {action?.external && (
-            <Button
-              variant={action.variant}
-              disableElevation
-              href={action.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              endIcon={<OpenInNewRoundedIcon />}
-            >
-              {action.label}
-            </Button>
-          )}
-        </Stack>
-      )}
     </Box>
   );
 
