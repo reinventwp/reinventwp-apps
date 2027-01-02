@@ -100,19 +100,13 @@ function YourApps({ apps }: { apps: HubApp[] }) {
   // Null until the user picks a chip: the first category is on by default.
   const [picked, setPicked] = useState<string | null>(null);
   if (!apps.length) return null;
-  const active = apps.filter((app) => app.state === "active").length;
   const categorized = hubApps.categorized(apps);
   const category = hubApps.selectedCategory(hubApps.chips(apps, strings.all), picked);
   return (
     <Box component="section" aria-labelledby="rwp-your-apps">
-      <Stack direction="row" spacing={1.5} alignItems="baseline" sx={{ mb: 2 }}>
-        <Typography id="rwp-your-apps" variant="h6" component="h2" sx={{ scrollMarginTop: SCROLL_MARGIN }}>
-          {strings.your_apps}
-        </Typography>
-        <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
-          {strings.your_apps_active.replace("%d", String(active))}
-        </Typography>
-      </Stack>
+      <Typography id="rwp-your-apps" variant="h6" component="h2" sx={{ mb: 2, scrollMarginTop: SCROLL_MARGIN }}>
+        {strings.your_apps}
+      </Typography>
       {categorized && <CategoryChips apps={apps} category={category} onChange={setPicked} />}
       <CardGrid apps={categorized ? hubApps.inCategory(apps, category) : apps} />
     </Box>
