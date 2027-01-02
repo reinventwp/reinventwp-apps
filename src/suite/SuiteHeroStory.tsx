@@ -1,4 +1,4 @@
-// Copied from reinventwp-next src/content/pages/suite/SuiteHeroStory.tsx (the /suite page); keep the two in step, except the colours (suiteTone.ts).
+// From reinventwp-next src/content/pages/suite/SuiteHeroStory.tsx (the /suite page): the same story and words, laid out as one low row (operator, 2 Jan 2027).
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
@@ -19,6 +19,10 @@ const BEATS: Beat[] = ['release', 'join', 'price']
 const STEP_MS = 1800
 /** New PRO plugins shown joining before the story starts over. */
 const MAX_JOINED = 2
+/** A plugin's icon, in px. */
+const TILE = 48
+/** From this width of the strip on there's room for the plugins beside the price. */
+export const ROOMY = '@container (min-width: 1000px)'
 
 // The website serves this icon from its own /images folder; here it is inlined (see ttsIcon.ts).
 const TTS_ICON = ttsIcon
@@ -38,14 +42,14 @@ function ProBadge({ pop = false }: { pop?: boolean }) {
             sx={{
                 bgcolor: color.fill,
                 color: color.onFill,
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '0.06em',
                 lineHeight: 1,
                 position: 'absolute',
-                px: 0.75,
-                py: 0.4,
-                right: -6,
+                px: 0.5,
+                py: 0.3,
+                right: -8,
                 top: -6,
             }}
             transition={{ duration: 0.45, ease: EASE }}
@@ -58,8 +62,8 @@ function ProBadge({ pop = false }: { pop?: boolean }) {
 /** A plugin in the Suite: its icon (or a monogram for one not released yet), a name, and a PRO badge. */
 function PluginTile({ icon, label, fresh = false }: { icon?: string; label: string; fresh?: boolean }) {
     return (
-        <Stack alignItems="center" spacing={1} sx={{ minWidth: 0, width: '100%' }}>
-            <Box sx={{ maxWidth: 68, position: 'relative', width: '100%' }}>
+        <Stack alignItems="center" spacing={0.75} sx={{ minWidth: 0, width: '100%' }}>
+            <Box sx={{ maxWidth: TILE, position: 'relative', width: '100%' }}>
                 {icon ? (
                     <Box
                         alt=""
@@ -80,7 +84,7 @@ function PluginTile({ icon, label, fresh = false }: { icon?: string; label: stri
                             width: '100%',
                         }}
                     >
-                        <ExtensionRoundedIcon sx={{ fontSize: 34 }} />
+                        <ExtensionRoundedIcon sx={{ fontSize: 26 }} />
                     </Box>
                 )}
                 <ProBadge pop={fresh} />
@@ -95,7 +99,7 @@ function PluginTile({ icon, label, fresh = false }: { icon?: string; label: stri
                     </Box>
                 )}
             </Box>
-            <Typography sx={{ color: color.brown, fontSize: 13, fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>{label}</Typography>
+            <Typography sx={{ color: color.brown, fontSize: 12, fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>{label}</Typography>
         </Stack>
     )
 }
@@ -103,7 +107,7 @@ function PluginTile({ icon, label, fresh = false }: { icon?: string; label: stri
 /** The empty slot for the next PRO plugin; it pulses when one is released. */
 function NextSlot({ pulsing }: { pulsing: boolean }) {
     return (
-        <Stack alignItems="center" spacing={1} sx={{ minWidth: 0, width: '100%' }}>
+        <Stack alignItems="center" spacing={0.75} sx={{ minWidth: 0, width: '100%' }}>
             <Box
                 animate={pulsing ? { scale: [1, 1.08, 1], borderColor: [color.lineStrong, color.gold, color.lineStrong] } : { scale: 1 }}
                 component={motion.div}
@@ -115,14 +119,14 @@ function NextSlot({ pulsing }: { pulsing: boolean }) {
                     boxSizing: 'border-box',
                     display: 'flex',
                     justifyContent: 'center',
-                    maxWidth: 68,
+                    maxWidth: TILE,
                     width: '100%',
                 }}
                 transition={pulsing ? { duration: 0.9, repeat: 1, ease: 'easeInOut' } : undefined}
             >
                 <AddRoundedIcon />
             </Box>
-            <Typography sx={{ color: color.brownSoft, fontSize: 13, fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>Next PRO plugin</Typography>
+            <Typography sx={{ color: color.brownSoft, fontSize: 12, fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>Next PRO plugin</Typography>
         </Stack>
     )
 }
@@ -157,58 +161,68 @@ export default function SuiteHeroStory() {
     const priceFlash = running && beat === 'price'
 
     return (
-        <Stack ref={ref} alignItems="center" spacing={3} sx={{ width: '100%', maxWidth: 460, mx: 'auto' }}>
-            {/* The pass: one subscription, one price. */}
-            <Box
-                animate={running && beat === 'join' ? { boxShadow: ['0 0 0 0 rgba(184,134,46,0.45)', '0 0 0 14px rgba(184,134,46,0)'] } : undefined}
-                component={motion.div}
-                sx={{ background: gradient.pass, border: `1px solid ${color.line}`, boxSizing: 'border-box', color: color.cream, px: 3.5, py: 3, width: '100%' }}
-                transition={{ duration: 0.9, ease: 'easeOut' }}
-            >
-                <Typography sx={{ color: color.goldBright, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                    Reinvent WP Suite Pass
-                </Typography>
-                <Stack alignItems="baseline" direction="row" justifyContent="space-between" spacing={2} sx={{ mt: 0.5 }}>
-                    <Stack alignItems="baseline" direction="row" spacing={0.75}>
-                        <Box
-                            animate={priceFlash ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-                            component={motion.span}
-                            sx={{ display: 'inline-block', fontSize: 44, fontWeight: 800, lineHeight: 1, transformOrigin: 'left bottom' }}
-                            transition={{ duration: 0.6, ease: EASE }}
-                        >
-                            {suitePlans.startingPrice()}
-                        </Box>
-                        <Typography component="span" sx={{ fontSize: 16, opacity: 0.85 }}>
-                            a month
-                        </Typography>
-                    </Stack>
-                    <AnimatePresence>
-                        {(priceFlash || isStatic) && (
-                            <Stack
-                                alignItems="center"
-                                animate={{ opacity: 1, x: 0 }}
-                                component={motion.div}
-                                direction="row"
-                                exit={{ opacity: 0 }}
-                                initial={isStatic ? false : { opacity: 0, x: 8 }}
-                                spacing={0.5}
-                                sx={{ bgcolor: 'rgba(210, 154, 47, 0.22)', color: color.cream, px: 1, py: 0.5 }}
+        <Box ref={ref}>
+            <Stack alignItems="stretch" direction="row" spacing={2.5}>
+                {/* The pass: one subscription, one price. */}
+                <Box
+                    animate={running && beat === 'join' ? { boxShadow: ['0 0 0 0 rgba(184,134,46,0.45)', '0 0 0 10px rgba(184,134,46,0)'] } : undefined}
+                    component={motion.div}
+                    sx={{
+                        background: gradient.pass,
+                        border: `1px solid ${color.line}`,
+                        boxSizing: 'border-box',
+                        color: color.cream,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flexGrow: 1,
+                        justifyContent: 'center',
+                        minWidth: 244,
+                        px: 2,
+                        py: 1.5,
+                    }}
+                    transition={{ duration: 0.9, ease: 'easeOut' }}
+                >
+                    <Typography sx={{ color: color.goldBright, fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                        Reinvent WP Suite Pass
+                    </Typography>
+                    <Stack alignItems="center" direction="row" justifyContent="space-between" spacing={1} sx={{ height: 36, mt: 0.5 }}>
+                        <Stack alignItems="baseline" direction="row" spacing={0.75}>
+                            <Box
+                                animate={priceFlash ? { scale: [1, 1.12, 1] } : { scale: 1 }}
+                                component={motion.span}
+                                sx={{ display: 'inline-block', fontSize: 32, fontWeight: 800, lineHeight: 1, transformOrigin: 'left bottom' }}
+                                transition={{ duration: 0.6, ease: EASE }}
                             >
-                                <CheckRoundedIcon sx={{ fontSize: 16 }} />
-                                <Typography component="span" sx={{ fontSize: 12, fontWeight: 700 }}>
-                                    Same price
-                                </Typography>
-                            </Stack>
-                        )}
-                    </AnimatePresence>
-                </Stack>
-            </Box>
+                                {suitePlans.startingPrice()}
+                            </Box>
+                            <Typography component="span" sx={{ fontSize: 14, opacity: 0.85, whiteSpace: 'nowrap' }}>
+                                a month
+                            </Typography>
+                        </Stack>
+                        <AnimatePresence>
+                            {(priceFlash || isStatic) && (
+                                <Stack
+                                    alignItems="center"
+                                    animate={{ opacity: 1, x: 0 }}
+                                    component={motion.div}
+                                    direction="row"
+                                    exit={{ opacity: 0 }}
+                                    initial={isStatic ? false : { opacity: 0, x: 8 }}
+                                    spacing={0.25}
+                                    sx={{ bgcolor: 'rgba(210, 154, 47, 0.22)', color: color.cream, display: 'none', px: 0.75, py: 0.25, [ROOMY]: { display: 'flex' } }}
+                                >
+                                    <CheckRoundedIcon sx={{ fontSize: 14 }} />
+                                    <Typography component="span" sx={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                        Same price
+                                    </Typography>
+                                </Stack>
+                            )}
+                        </AnimatePresence>
+                    </Stack>
+                </Box>
 
-            {/* Everything the pass unlocks. */}
-            <Box sx={{ position: 'relative', width: '100%' }}>
-                <Box aria-hidden="true" sx={{ bgcolor: color.line, height: 2, left: '12.5%', position: 'absolute', right: '12.5%', top: -14 }} />
-                {/* Four fixed cells in one row: Text to Speech, then joined plugins, then the next slot. Nothing wraps or moves. */}
-                <Box sx={{ display: 'grid', gap: { xs: 1, sm: 2 }, gridTemplateColumns: `repeat(${MAX_JOINED + 2}, minmax(0, 1fr))` }}>
+                {/* Everything the pass unlocks, in fixed cells: Text to Speech, then joined plugins, then the next slot. Nothing wraps or moves. */}
+                <Box sx={{ display: 'none', gap: 1, gridTemplateColumns: `repeat(${MAX_JOINED + 2}, 76px)`, pt: 0.75, [ROOMY]: { display: 'grid' } }}>
                     <PluginTile icon={TTS_ICON} label="Text to Speech" />
                     {Array.from({ length: MAX_JOINED + 1 }, (_, slot) => {
                         const kind = slot < shownJoined ? 'joined' : slot === shownJoined ? 'next' : 'empty'
@@ -229,9 +243,9 @@ export default function SuiteHeroStory() {
                         )
                     })}
                 </Box>
-            </Box>
+            </Stack>
 
-            <Box aria-live="off" sx={{ minHeight: 52, width: '100%' }}>
+            <Box aria-live="off" sx={{ display: 'none', height: 20, mt: 1, [ROOMY]: { display: 'block' } }}>
                 <AnimatePresence mode="wait">
                     <Typography
                         animate={{ opacity: 1, y: 0 }}
@@ -239,13 +253,13 @@ export default function SuiteHeroStory() {
                         exit={{ opacity: 0, y: -6 }}
                         initial={isStatic ? false : { opacity: 0, y: 6 }}
                         key={caption}
-                        sx={{ color: color.brown, fontSize: 17, fontWeight: 600, lineHeight: 1.45, textAlign: 'center' }}
+                        sx={{ color: color.brown, fontSize: 14, fontWeight: 600, lineHeight: '20px', textAlign: 'center', whiteSpace: 'nowrap' }}
                         transition={{ duration: 0.3 }}
                     >
                         {caption}
                     </Typography>
                 </AnimatePresence>
             </Box>
-        </Stack>
+        </Box>
     )
 }
