@@ -1,26 +1,24 @@
-import BrightnessAutoIcon from "@mui/icons-material/BrightnessAutoOutlined";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
+import ContrastIcon from "@mui/icons-material/ContrastOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
-import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
-import { ButtonBase, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
+import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useId, useState } from "react";
-import { LiquidGlass } from "./glass";
 import { setSunMode, useSun, type SunMode } from "./sun";
-import { surface, tokens } from "./tokens";
+import { surface } from "./tokens";
 
 const MODES = [
-  { mode: "auto", name: "Auto", hint: "Follows the sun", Icon: BrightnessAutoIcon },
+  { mode: "auto", name: "Auto", hint: "Follows the sun", Icon: ContrastIcon },
   { mode: "light", name: "Light", hint: "Morning sun", Icon: LightModeIcon },
   { mode: "dark", name: "Dark", hint: "Moonlit night", Icon: DarkModeIcon },
 ] as const;
 
 /**
- * Auto, Light or Dark: the colours of the hub, in this browser only. One small button with the icon of the choice,
- * and a menu. The button is glass, the menu is solid.
+ * Auto, Light or Dark: the colours of the hub, in this browser only. One button that shows what the page is now, a
+ * sun or a moon, with no outline and no arrow (operator, 2 Jan 2027); it opens the menu.
  */
 export default function ModeSwitch() {
-  const { mode } = useSun();
+  const { dark, mode } = useSun();
   const [button, setButton] = useState<HTMLElement | null>(null);
   const id = useId();
   const open = Boolean(button);
@@ -33,21 +31,18 @@ export default function ModeSwitch() {
 
   return (
     <>
-      <LiquidGlass style={{ borderRadius: 8 }}>
-        <Tooltip title={open ? "" : `Colours: ${chosen.name}`}>
-          <ButtonBase
-            aria-label={`Colours: ${chosen.name}`}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-controls={open ? id : undefined}
-            onClick={(event) => setButton(event.currentTarget)}
-            sx={{ borderRadius: 2, color: "text.primary", height: 40, pl: 1, pr: 0.5, "&.Mui-focusVisible": { outline: `2px solid ${tokens.color.accent}`, outlineOffset: 2 } }}
-          >
-            <chosen.Icon />
-            <ExpandMoreRoundedIcon sx={{ fontSize: 18 }} />
-          </ButtonBase>
-        </Tooltip>
-      </LiquidGlass>
+      <Tooltip title={open ? "" : `Colours: ${chosen.name}`}>
+        <IconButton
+          aria-label={`Colours: ${chosen.name}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onClick={(event) => setButton(event.currentTarget)}
+          sx={{ borderRadius: 2, color: "text.primary" }}
+        >
+          {dark ? <DarkModeIcon /> : <LightModeIcon />}
+        </IconButton>
+      </Tooltip>
       <Menu
         id={id}
         anchorEl={button}

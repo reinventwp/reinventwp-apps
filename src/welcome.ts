@@ -41,7 +41,7 @@ export function firstName(name: string | undefined): string {
 
 /**
  * Whether the intro plays on this load: not when this tab has seen it, and not on the reload after Refresh.
- * `?intro=1` plays it anyway (the dashboard's "Play the intro again" and the dev page).
+ * `?intro=1` plays it anyway (the dev page).
  */
 export function playsIntro(search: string, session: Storage | undefined): boolean {
   const params = new URLSearchParams(search);

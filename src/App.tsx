@@ -1,4 +1,3 @@
-import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import { Box, Chip, CircularProgress, GlobalStyles, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
@@ -14,7 +13,6 @@ import SuitePassCard from "./suite/SuitePassCard";
 import { suiteVariables } from "./suite/suiteTone";
 import hubApps from "./apps";
 import strings from "./strings";
-import { LiquidGlass } from "./sun/glass";
 import ModeSwitch from "./sun/ModeSwitch";
 import Sky from "./sun/Sky";
 import { useSun } from "./sun/sun";
@@ -40,7 +38,7 @@ function CardGrid({ apps }: { apps: HubApp[] }) {
     <Box
       sx={{
         display: "grid",
-        gap: 2,
+        gap: 6,
         // Columns follow the space the page has, not the window: the assistant panel narrows the
         // page, so cards drop from three columns to two instead of squeezing.
         gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
@@ -154,8 +152,8 @@ function useNoticesAbove(): boolean {
   return above;
 }
 
-/** From this much room on, the front desk fits beside two columns of cards (300 + 16 + 300, a gap of 24, and the desk's own 300). */
-const DESK_BESIDE_FROM = 940;
+/** From this much room on, the front desk fits beside two columns of cards (300 + 48 + 300, a gap of 56, and the desk's own 300). */
+const DESK_BESIDE_FROM = 1004;
 
 /** Whether an element has room for the front desk beside the lists. Its own width counts, not the window's: wp-admin's menu can be open or folded. */
 function useDeskBeside(element: HTMLElement | null): boolean {
@@ -331,33 +329,17 @@ export default function App({ data }: { data: HubData }) {
             <Stack direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap" justifyContent={{ sm: "flex-end" }}>
               {data.suite_pass && <SuitePassBadge pass={data.suite_pass} />}
               <ModeSwitch />
-              <LiquidGlass style={{ borderRadius: 8 }}>
-                <Tooltip title={strings.intro_replay}>
-                  <IconButton
-                    aria-label={strings.intro_replay}
-                    onClick={() => {
-                      setArrived(false);
-                      setStage("intro");
-                    }}
-                    sx={{ borderRadius: 2, color: "text.primary" }}
-                  >
-                    <MovieOutlinedIcon />
-                  </IconButton>
-                </Tooltip>
-              </LiquidGlass>
-              <LiquidGlass style={{ borderRadius: 8 }}>
-                <Tooltip title={strings.refresh_hint}>
-                  <IconButton
-                    aria-label={strings.refresh_hint}
-                    href={data.refresh_url}
-                    onClick={() => setRefreshing(true)}
-                    disabled={refreshing}
-                    sx={{ borderRadius: 2, color: "text.primary" }}
-                  >
-                    {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
-                  </IconButton>
-                </Tooltip>
-              </LiquidGlass>
+              <Tooltip title={strings.refresh_hint}>
+                <IconButton
+                  aria-label={strings.refresh_hint}
+                  href={data.refresh_url}
+                  onClick={() => setRefreshing(true)}
+                  disabled={refreshing}
+                  sx={{ borderRadius: 2, color: "text.primary" }}
+                >
+                  {refreshing ? <CircularProgress size={22} /> : <RefreshRoundedIcon />}
+                </IconButton>
+              </Tooltip>
             </Stack>
           </Stack>
 
@@ -377,7 +359,7 @@ export default function App({ data }: { data: HubData }) {
             ref={setColumns}
             sx={{
               alignItems: "start",
-              columnGap: 3,
+              columnGap: 7,
               display: "grid",
               gridTemplateAreas: withDesk ? '"summary desk" "lists desk"' : '"summary" "lists"',
               gridTemplateColumns: withDesk ? "minmax(0, 1fr) clamp(300px, 31%, 420px)" : "minmax(0, 1fr)",

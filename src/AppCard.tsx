@@ -1,6 +1,8 @@
+import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
-import { Box, Button, Chip, Link, Stack, Typography } from "@mui/material";
+import PowerSettingsNewRoundedIcon from "@mui/icons-material/PowerSettingsNewRounded";
+import { Box, Button, CircularProgress, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { useContext, useState, type ComponentType, type MouseEvent } from "react";
 import hubApps from "./apps";
@@ -34,6 +36,9 @@ const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
 /** Cards whose background is strong colour: their grey text goes near-black so it stays readable on it. */
 const ON_COLOUR = new Set(["natural-text-to-speech"]);
 
+/** The description and the buttons trade places softly. */
+const FADE = { transition: "opacity 0.15s ease", "@media (prefers-reduced-motion: reduce)": { transition: "none" } } as const;
+
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
 export default function AppCard({ app }: AppCardProps) {
   const action = hubApps.action(app);
@@ -53,7 +58,14 @@ export default function AppCard({ app }: AppCardProps) {
       window.location.href = result?.reload ?? url;
     }
   };
-  const activating = app.state === "inactive" && action?.href === app.activate_url;
+  const opens = app.state === "active" && action !== null && !action.external;
+  /** The power button: what a press does now. Null for an app the site doesn't have. */
+  const power =
+    app.state === "active" && app.deactivate_url
+      ? ({ kind: "deactivate", label: strings.deactivate, url: app.deactivate_url, working: strings.deactivating } as const)
+      : app.state === "inactive" && app.activate_url
+        ? ({ kind: "activate", label: strings.activate, url: app.activate_url, working: strings.activating } as const)
+        : null;
 
   const Story = appStories[app.slug];
   const Background = CARD_BACKGROUND[app.slug];
@@ -71,6 +83,20 @@ export default function AppCard({ app }: AppCardProps) {
         ...surface,
         transition: "border-color 0.2s ease",
         "&:hover": { borderColor: "primary.main" },
+        // Under the pointer or the keyboard the buttons take the description's place, so the card needs no room for them
+        // (operator, 2 Jan 2027). A touch screen has no pointer: there they stand below the description.
+        ...(power && {
+          "@media (hover: hover)": {
+            "& > [data-card-swap]": { display: "grid" },
+            "& > [data-card-swap] > *": { gridArea: "1 / 1" },
+            ...(busy
+              ? { "& [data-card-text]": { opacity: 0 } }
+              : {
+                  "&:hover [data-card-text], &:has(:focus-visible) [data-card-text]": { opacity: 0 },
+                  "&:not(:hover):not(:has(:focus-visible)) [data-card-footer]": { opacity: 0 },
+                }),
+          },
+        }),
         "@media (prefers-reduced-motion: reduce)": { transition: "none" },
         // A flagship card's background sits behind everything else in the card.
         ...(Background && { ...alwaysLight, backgroundColor: "#FFFFFF", backgroundImage: "none", position: "relative", overflow: "hidden", isolation: "isolate", "& > [data-card-content]": { position: "relative", zIndex: 1 } }),
@@ -104,60 +130,81 @@ export default function AppCard({ app }: AppCardProps) {
             app.name
           )}
         </Typography>
-        {app.category && <Chip label={app.category} size="small" variant="outlined" sx={{ mt: 0.75 }} />}
       </Box>
 
-      <Typography data-card-content variant="body2" sx={{ flexGrow: 1, color: quietText }}>
-        {app.description}
-      </Typography>
+      <Box data-card-content data-card-swap sx={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: 2 }}>
+        <Typography data-card-text variant="body2" sx={{ flexGrow: 1, color: quietText, ...FADE }}>
+          {app.description}
+        </Typography>
 
-      {(action || app.coming_soon || app.deactivate_url) && (
-        <Stack data-card-content direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-          {app.coming_soon && (
-            <Button variant="outlined" disabled>
-              {strings.coming_soon}
-            </Button>
-          )}
-          {action && !action.external && (
-            <Button
-              variant={action.variant}
-              disableElevation
-              href={action.href}
-              onClick={activating ? runSwitch("activate", action.href) : undefined}
-              disabled={busy !== null}
-              startIcon={action.install ? <DownloadRoundedIcon /> : undefined}
-            >
-              {busy === "activate" ? strings.activating : action.label}
-            </Button>
-          )}
-          {/* Not on WordPress.org yet: a link to the plugin's page on reinventwp.com, which offers the zip; the hub never downloads or installs it. */}
-          {action?.external && (
-            <Button
-              variant={action.variant}
-              disableElevation
-              href={action.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              endIcon={<OpenInNewRoundedIcon />}
-            >
-              {action.label}
-            </Button>
-          )}
-          {/* Active apps: a quiet Deactivate next to Open; it runs in the background and the card shows Activate again. */}
-          {app.deactivate_url && (
-            <Button
-              size="small"
-              color="inherit"
-              href={app.deactivate_url}
-              onClick={runSwitch("deactivate", app.deactivate_url)}
-              disabled={busy !== null}
-              sx={{ color: quietText, ml: "auto", "&:hover": { color: "text.primary" } }}
-            >
-              {busy === "deactivate" ? strings.deactivating : strings.deactivate}
-            </Button>
-          )}
-        </Stack>
-      )}
+        {(action || app.coming_soon || power) && (
+          <Stack
+            data-card-footer
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            useFlexGap
+            flexWrap="wrap"
+            sx={FADE}
+          >
+            {app.coming_soon && (
+              <Button variant="outlined" disabled>
+                {strings.coming_soon}
+              </Button>
+            )}
+            {/* An app that is on: an arrow that opens it (operator, 2 Jan 2027). */}
+            {opens && (
+              <Tooltip title={strings.open}>
+                <IconButton
+                  aria-label={`${strings.open} ${app.name}`}
+                  href={action.href}
+                  // No fill; the arrow lines up with the text above it. wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
+                  sx={{ borderRadius: 2, color: "inherit", ml: -1, "&:hover, &:focus": { color: "inherit" } }}
+                >
+                  <ArrowForwardRoundedIcon />
+                </IconButton>
+              </Tooltip>
+            )}
+            {action && !action.external && !opens && !power && (
+              <Button
+                variant={action.variant}
+                disableElevation
+                href={action.href}
+                startIcon={action.install ? <DownloadRoundedIcon /> : undefined}
+              >
+                {action.label}
+              </Button>
+            )}
+            {/* Not on WordPress.org yet: a link to the plugin's page on reinventwp.com, which offers the zip; the hub never downloads or installs it. */}
+            {action?.external && (
+              <Button
+                variant={action.variant}
+                disableElevation
+                href={action.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                endIcon={<OpenInNewRoundedIcon />}
+              >
+                {action.label}
+              </Button>
+            )}
+            {/* On or off: one power button in one place, green while the app is on, grey while it is off. It switches in the background. */}
+            {power && (
+              <Tooltip title={busy ? power.working : power.label}>
+                <IconButton
+                  aria-label={`${power.label} ${app.name}`}
+                  aria-busy={busy !== null}
+                  href={power.url}
+                  onClick={runSwitch(power.kind, power.url)}
+                  sx={{ borderRadius: 2, ml: "auto", mr: -1, "&, &:hover, &:focus": { color: power.kind === "deactivate" ? "success.main" : "text.disabled" } }}
+                >
+                  {busy ? <CircularProgress color="inherit" size={22} /> : <PowerSettingsNewRoundedIcon />}
+                </IconButton>
+              </Tooltip>
+            )}
+          </Stack>
+        )}
+      </Box>
     </Box>
   );
 

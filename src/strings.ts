@@ -6,7 +6,6 @@ const strings = {
   summary: "%1$d of %2$d apps active on this site.",
   scroll_down: "Scroll down",
   intro_enter: "Enter dashboard",
-  intro_replay: "Play the intro again",
   greeting_morning: "Good morning",
   greeting_afternoon: "Good afternoon",
   greeting_evening: "Good evening",
