@@ -1,31 +1,7 @@
 import strings from "./strings";
 import type { HubApp, HubData } from "./types";
 
-/*
- * The dashboard's greeting, and whether the intro plays: once per browser tab, so activating an app or pressing
- * Refresh (both reload the page) doesn't play it again.
- */
-
-/** Set in sessionStorage once the intro has been left: the rest of this tab's visits go straight to the dashboard. */
-export const INTRO_SEEN_KEY = "reinventwp-hub-intro-seen";
-
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
-
-const read = (storage: Storage | undefined, key: string): boolean => {
-  try {
-    return storage?.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-};
-
-const write = (storage: Storage | undefined, key: string): void => {
-  try {
-    storage?.setItem(key, "1");
-  } catch {
-    // Blocked storage: the intro simply plays again next time.
-  }
-};
+/* The dashboard's greeting, and whether the entry film plays. */
 
 /**
  * The name to greet: the first word of the admin's display name, or "" when there is none or it is an email address.
@@ -40,19 +16,12 @@ export function firstName(name: string | undefined): string {
 }
 
 /**
- * Whether the intro plays on this load: not when this tab has seen it, and not on the reload after Refresh.
- * `?intro=1` plays it anyway (the dev page).
+ * Whether the entry film plays on this load: on every visit, the same film, and nothing is remembered about earlier
+ * ones (procedure plugin-design-system, override/entry-screen.md E.2). Only the reload after the Refresh button goes
+ * straight back to the list: that is a step inside the page, not a visit.
  */
-export function playsIntro(search: string, session: Storage | undefined): boolean {
-  const params = new URLSearchParams(search);
-  if (params.get("intro") === "1") return true;
-  if (params.has("refresh")) return false;
-  return !read(session, INTRO_SEEN_KEY);
-}
-
-/** Remembers that the intro was left: this tab skips it from now on. */
-export function rememberIntro(session: Storage | undefined): void {
-  write(session, INTRO_SEEN_KEY);
+export function playsIntro(search: string): boolean {
+  return !new URLSearchParams(search).has("refresh");
 }
 
 /** "Good morning" before noon, "Good afternoon" until 18:00, then "Good evening", by the browser's clock. */

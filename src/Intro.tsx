@@ -1,198 +1,183 @@
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import { Box, ButtonBase } from "@mui/material";
-import { motion, useReducedMotion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
-import HubHero from "./hero/HubHero";
-import story from "./hero/story";
+import { Box } from "@mui/material";
+import { useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useState } from "react";
+import House, { LAST, LEAVE_TIME, NIGHT, PICTURES, SPREAD } from "./intro/House";
+import { asset } from "./intro/asset";
+import { screenTime } from "./intro/screenTime";
+import useContentArea from "./intro/useContentArea";
+import useMenuInUse from "./intro/useMenuInUse";
 import strings from "./strings";
 
-/**
- * When the intro goes on to the dashboard by itself: all three scenes have been on screen, a little before the
- * story would start over with the old house.
- */
-const AUTO_ENTER_MS = story.timing.firstHoldMs + 2 * (story.timing.holdMs + story.timing.changeS * 1000) - 800;
-/** The push-in that ends the intro. */
-const LEAVE_S = 0.7;
-/** A swipe up at least this long means "go on". */
-const SWIPE_PX = 40;
+/** The picture comes softly, in ms. */
+const FADE_IN = 700;
+/** The welcome is gone before the promise comes, in ms: two lines are never over each other. */
+const LINE_OUT = 400;
+/** Pictures that take longer than this: people get the dashboard, not the film. */
+const PICTURE_WAIT = 2000;
+/** Above the assistant's panel (9989) and its pop-ups (up to 100000). */
+const LAYER = 100001;
+/** Just under WordPress' own menus (9990 and up), while people use those. */
+const LAYER_UNDER_MENUS = 9988;
+/** Under white text. On a phone the text is nearly as wide as the screen. */
+const SHADE = "radial-gradient(66% 100% at 50% 100%, rgba(3, 8, 24, 0.92) 0%, rgba(3, 8, 24, 0.74) 52%, transparent 100%)";
+const SHADE_NARROW = "linear-gradient(180deg, transparent 0%, rgba(3, 8, 24, 0.74) 30%, rgba(3, 8, 24, 0.88) 100%)";
 
-const DARK = "#080C2A";
-const GLASS = "rgba(8, 12, 42, 0.72)";
-
-/** "Enter dashboard": the one thing to press, with a line that fills until the intro goes on by itself. */
-function EnterButton({ onEnter, autoMs }: { onEnter: () => void; autoMs: number | null }) {
-  return (
-    <Box
-      animate={{ opacity: 1, y: 0 }}
-      component={motion.div}
-      initial={{ opacity: 0, y: 14 }}
-      transition={{ delay: 1.1, duration: 0.6, ease: "easeOut" }}
-      sx={{ bottom: 20, display: "flex", justifyContent: "center", left: 0, pointerEvents: "none", position: "absolute", right: 0 }}
-    >
-      <ButtonBase
-        autoFocus
-        onClick={onEnter}
-        sx={{
-          backdropFilter: "blur(10px)",
-          bgcolor: GLASS,
-          border: "1px solid rgba(255, 255, 255, 0.3)",
-          borderRadius: 999,
-          color: "#FFFFFF",
-          fontSize: "1.08rem",
-          fontWeight: 700,
-          gap: 1,
-          letterSpacing: "0.01em",
-          overflow: "hidden",
-          pointerEvents: "auto",
-          position: "relative",
-          px: 4,
-          py: 1.6,
-          transition: "transform 200ms ease, background-color 200ms ease",
-          // A slow breathing glow, like a game's "press start".
-          "@keyframes rwpIntroGlow": {
-            "0%, 100%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 0 rgba(95, 240, 255, 0.0)" },
-            "50%": { boxShadow: "0 10px 36px rgba(8, 12, 42, 0.35), 0 0 0 8px rgba(95, 240, 255, 0.22)" },
-          },
-          animation: "rwpIntroGlow 2.6s ease-in-out infinite",
-          "&:hover, &:focus-visible": { bgcolor: "rgba(8, 12, 42, 0.92)", transform: "translateY(-2px) scale(1.03)" },
-          "& svg": { fontSize: 20, transition: "transform 200ms ease" },
-          "&:hover svg, &:focus-visible svg": { transform: "translateX(3px)" },
-          "@media (prefers-reduced-motion: reduce)": { animation: "none", transition: "none" },
-        }}
-      >
-        {strings.intro_enter}
-        <ArrowForwardRoundedIcon />
-        {autoMs !== null && (
-          <Box
-            aria-hidden
-            sx={{
-              animation: `rwpIntroFill ${autoMs}ms linear forwards`,
-              bgcolor: "#5FF0FF",
-              bottom: 0,
-              height: 3,
-              left: 0,
-              position: "absolute",
-              transformOrigin: "left",
-              width: "100%",
-              "@keyframes rwpIntroFill": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
-            }}
-          />
-        )}
-      </ButtonBase>
-    </Box>
-  );
-}
-
-/** The opening: the picture comes up from dark while two cinema bars pull away. Not drawn for reduced motion. */
-function Opening() {
-  const bar = { bgcolor: DARK, height: "11%", left: 0, pointerEvents: "none", position: "absolute", right: 0, zIndex: 2 } as const;
-  const away = { duration: 1.3, delay: 0.25, ease: [0.65, 0, 0.35, 1] } as const;
-  return (
-    <>
-      <Box animate={{ opacity: 0 }} aria-hidden component={motion.div} initial={{ opacity: 1 }} sx={{ bgcolor: DARK, inset: 0, pointerEvents: "none", position: "absolute", zIndex: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} />
-      <Box animate={{ y: "-101%" }} aria-hidden component={motion.div} initial={{ y: 0 }} sx={{ ...bar, top: 0 }} transition={away} />
-      <Box animate={{ y: "101%" }} aria-hidden component={motion.div} initial={{ y: 0 }} sx={{ ...bar, bottom: 0 }} transition={away} />
-    </>
-  );
+function pictureLoaded(file: string) {
+  const image = new Image();
+  image.src = asset(file);
+  return image.decode();
 }
 
 interface IntroProps {
-  /** False when notices sit above the page: the scene then starts under them. */
-  flush: boolean;
-  /** Called once the intro has left the screen. */
+  /** "Good evening, Ana": the greeting of the person's hour with their first name. */
+  welcome: string;
+  /** Called once the film has left the screen. */
   onDone: () => void;
 }
 
 /**
- * The page's intro, like a game's before its menu: the 3D story of the house under reinventwp.com's headline, filling
- * the screen. It goes on to the dashboard when the story has played, or at once on the button, Enter, Space, Esc, a
- * scroll down or a swipe up. While it plays, the floating assistant stays out of the picture.
+ * The way in, the same on every visit (procedure plugin-design-system, override/entry-screen.md). It tells what the 3D
+ * intro before it told, in photographs: an old house at night (the boring website), where the person is welcomed by
+ * name; the same plot rebuilt as a modern house; then as a home from the future, under reinventwp.com's headline. Then
+ * the camera walks through the front door into the dashboard. A click anywhere, Enter, Space or Escape goes in at
+ * once; there is no button. With less motion asked for it is one still picture of the last house with both lines.
+ * It covers the page's own area only: the WordPress menu stays free. The assistant waits outside.
  */
-export default function Intro({ flush, onDone }: IntroProps) {
-  const reduce = useReducedMotion();
+export default function Intro({ welcome, onDone }: IntroProps) {
+  const area = useContentArea();
+  const menuInUse = useMenuInUse();
+  const still = Boolean(useReducedMotion());
+  /** Which house stands there: -1 while the pictures load. */
+  const [step, setStep] = useState(-1);
   const [leaving, setLeaving] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const enter = useCallback(() => setLeaving(true), []);
+  // How long each house stays: the old one for the welcome, each new one for its spreading and a look at it. The
+  // headline stands over both new houses, so they last at least its reading time together.
+  const newHouse = Math.max(screenTime({ fadeIn: SPREAD, lines: [] }), (LINE_OUT + screenTime({ lines: [strings.intro_promise] })) / LAST);
+  const stays = still ? [screenTime({ fadeIn: FADE_IN, lines: [welcome, strings.intro_promise] })] : [screenTime({ fadeIn: FADE_IN, lines: [welcome] }), ...Array.from({ length: LAST }, () => newHouse)];
+  const shown = step >= 0;
+  const stay = shown ? stays[still ? 0 : step] : 0;
 
-  // Goes on by itself once the story has played. With reduced motion nothing moves, so it waits for the admin.
-  useEffect(() => {
-    if (reduce) return undefined;
-    const timer = window.setTimeout(enter, AUTO_ENTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [reduce, enter]);
+  const leave = useCallback(() => setLeaving(true), []);
 
-  // Reduced motion: no push-in to wait for.
+  // Starts when its pictures are there and the tab is in view.
   useEffect(() => {
-    if (leaving && reduce) onDone();
-  }, [leaving, reduce, onDone]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (!["Enter", " ", "Escape"].includes(event.key)) return;
-      // Keys typed into something else on the page (wp-admin's own fields) stay theirs.
-      const target = event.target as HTMLElement | null;
-      if (target && target !== document.body && !root.current?.contains(target)) return;
-      event.preventDefault();
-      enter();
+    let current = true;
+    let started = false;
+    const show = () => {
+      if (document.hidden) return;
+      started = true;
+      setStep((now) => (now < 0 ? (still ? LAST : 0) : now));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [enter]);
-
-  // The floating assistant waits outside (bot.js reads this switch); it comes back with the dashboard.
-  useEffect(() => {
-    const before = document.body.dataset.reinventwpBot;
-    document.body.dataset.reinventwpBot = "off";
+    const giveUp = window.setTimeout(() => {
+      if (current && !started && !document.hidden) leave();
+    }, PICTURE_WAIT);
+    const pictures = Promise.all((still ? PICTURES.slice(LAST) : PICTURES).map(pictureLoaded));
+    pictures.then(() => {
+      if (!current) return;
+      window.clearTimeout(giveUp);
+      show();
+      document.addEventListener("visibilitychange", show);
+    }, leave);
     return () => {
-      if (before === undefined) delete document.body.dataset.reinventwpBot;
-      else document.body.dataset.reinventwpBot = before;
+      current = false;
+      window.clearTimeout(giveUp);
+      document.removeEventListener("visibilitychange", show);
+    };
+  }, [leave, still]);
+
+  // One house after the other; after the last one, in.
+  useEffect(() => {
+    if (!shown || leaving) return undefined;
+    const next = window.setTimeout(() => (step < LAST ? setStep(step + 1) : leave()), stay);
+    return () => window.clearTimeout(next);
+  }, [shown, leaving, step, stay, leave]);
+
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const gone = window.setTimeout(onDone, still ? 0 : LEAVE_TIME);
+    return () => window.clearTimeout(gone);
+  }, [leaving, still, onDone]);
+
+  // The assistant waits outside (bot.js reads this switch); it comes back with the dashboard.
+  useEffect(() => {
+    const { dataset } = document.body;
+    const before = dataset.reinventwpBot;
+    dataset.reinventwpBot = "off";
+    return () => {
+      if (before === undefined) delete dataset.reinventwpBot;
+      else dataset.reinventwpBot = before;
     };
   }, []);
 
-  const touchY = useRef<number | null>(null);
+  // Escape, from wherever the focus is. Enter and Space too, unless they are for something in WordPress' own menu.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const free = event.target === document.body && (event.key === "Enter" || event.key === " ");
+      if (free) event.preventDefault();
+      if (free || event.key === "Escape") leave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leave]);
+
+  const line = (on: boolean, from: string, wait = 0) => ({
+    opacity: on ? 1 : 0,
+    transform: on || still ? "none" : `translateY(${from})`,
+    transition: on ? `opacity 600ms ease-out ${wait}ms, transform 900ms ease-out ${wait}ms` : `opacity ${LINE_OUT}ms ease-in, transform ${LINE_OUT}ms ease-in`,
+  });
 
   return (
     <Box
-      ref={root}
-      onTouchEnd={(event) => {
-        const start = touchY.current;
-        touchY.current = null;
-        if (start !== null && start - (event.changedTouches[0]?.clientY ?? start) > SWIPE_PX) enter();
-      }}
-      onTouchStart={(event) => {
-        touchY.current = event.touches[0]?.clientY ?? null;
-      }}
-      onWheel={(event) => {
-        if (event.deltaY > 8) enter();
-      }}
+      aria-label={strings.intro_label}
+      onClick={leave}
+      role="region"
+      style={{ ...area, zIndex: menuInUse ? LAYER_UNDER_MENUS : LAYER }}
       sx={{
-        // Out to wp-admin's bar, its menu and the window's right edge, like the hero it replaces.
-        "--rwp-gap-left": "20px",
-        "@media (max-width: 782px)": { "--rwp-gap-left": "10px" },
-        // Dark behind the opening; while leaving it turns into wp-admin's page grey, so the scene dissolves into the
-        // page the dashboard rises on instead of flashing dark.
-        bgcolor: leaving ? "#f0f0f1" : DARK,
-        transition: `background-color ${LEAVE_S}s ease`,
-        mb: "-20px",
-        ml: "calc(-1 * var(--rwp-gap-left))",
-        mr: { xs: "-10px", sm: "-20px" },
-        mt: flush ? "-20px" : 0,
+        background: NIGHT,
+        bottom: 0,
+        color: "#FFFFFF",
+        opacity: leaving ? 0 : 1,
         overflow: "hidden",
+        pointerEvents: leaving ? "none" : "auto",
+        position: "fixed",
+        // The last step is through the door; only then the picture lets go, softly, into the dashboard.
+        transition: "opacity 420ms ease-in 580ms",
+        "&& p": { color: "inherit", m: 0 },
       }}
     >
+      {/* For screen readers. Everyone else clicks the picture or presses a key. */}
+      <button autoFocus className="screen-reader-text" onClick={leave} type="button">
+        {strings.intro_skip}
+      </button>
+      <Box sx={{ inset: 0, opacity: shown ? 1 : 0, position: "absolute", transition: `opacity ${FADE_IN}ms ease-out` }}>
+        <House leaving={leaving} stays={stays} step={step} still={still} />
+      </Box>
+      <Box sx={{ background: { xs: SHADE_NARROW, sm: SHADE }, height: { xs: "52%", sm: "46%" }, inset: "auto 0 0", minHeight: 320, opacity: leaving ? 0 : 1, position: "absolute", transition: "opacity 300ms ease-out" }} />
       <Box
-        animate={leaving ? { filter: "blur(10px)", opacity: 0, scale: 1.08 } : { filter: "blur(0px)", opacity: 1, scale: 1 }}
-        component={motion.div}
-        initial={false}
-        onAnimationComplete={() => {
-          if (leaving) onDone();
+        sx={{
+          display: "grid",
+          inset: "auto 0 0",
+          justifyItems: "center",
+          opacity: leaving ? 0 : 1,
+          pb: { xs: 5, sm: 8 },
+          position: "absolute",
+          px: 2.5,
+          textAlign: "center",
+          transition: "opacity 250ms ease-out",
+          "& > *": { gridArea: "1 / 1" },
         }}
-        sx={{ position: "relative", transformOrigin: "50% 62%" }}
-        transition={{ duration: reduce ? 0 : LEAVE_S, ease: [0.4, 0, 0.2, 1] }}
       >
-        <HubHero action={<EnterButton autoMs={reduce ? null : AUTO_ENTER_MS} onEnter={enter} />} flush={flush} />
-        {!reduce && <Opening />}
+        <Box style={line(step === 0 || (still && shown), shown ? "-12px" : "12px")}>
+          <Box component="p" sx={{ fontSize: { xs: "1.5rem", sm: "1.9rem" }, fontWeight: 400, letterSpacing: "-0.01em", lineHeight: 1.25, overflowWrap: "anywhere" }}>
+            {welcome}
+          </Box>
+        </Box>
+        {/* Without the film both lines are there together, one under the other. */}
+        <Box style={{ ...line(still ? shown : step > 0, "12px", still ? 0 : LINE_OUT), ...(still && { gridArea: "2 / 1", marginTop: 10 }) }}>
+          <Box component="p" sx={{ fontSize: { xs: "1.7rem", sm: "2.3rem" }, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.2, maxWidth: 820, textWrap: "balance" }}>
+            {strings.intro_promise}
+          </Box>
+        </Box>
       </Box>
     </Box>
   );

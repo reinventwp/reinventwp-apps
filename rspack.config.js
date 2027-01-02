@@ -51,6 +51,8 @@ module.exports = {
   },
   resolve: { extensions: [".ts", ".tsx", ".js"] },
   plugins: [
+    // The entry film's photographs ship beside the scripts (src/intro/asset.ts finds them there).
+    new rspack.CopyRspackPlugin({ patterns: [{ from: "images", to: "images" }] }),
     // drei's HDR presets (useEnvironment, environment-assets) point at raw.githack.com; the hero never uses them,
     // so a local stand-in keeps that address out of hub-3d.js (WordPress.org review, #1248).
     new rspack.NormalModuleReplacementPlugin(

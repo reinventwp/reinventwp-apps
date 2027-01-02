@@ -113,7 +113,15 @@ const server = Bun.serve({
     "/bot.js": script("bot"),
     "/events": events,
   },
-  fetch: () => new Response("Not found", { status: 404, headers: HEADERS }),
+  // The pictures that ship beside the scripts (images/): the entry film's two photographs.
+  fetch: async (req) => {
+    const { pathname } = new URL(req.url);
+    if (/^\/images\/[\w/-]+\.(webp|jpg|png|svg)$/.test(pathname)) {
+      const file = Bun.file(path.join(root, pathname));
+      if (await file.exists()) return new Response(file, { headers: HEADERS });
+    }
+    return new Response("Not found", { status: 404, headers: HEADERS });
+  },
 });
 
 console.log(`Bun dev server ready: http://localhost:${server.port}/`);

@@ -41,3 +41,5 @@ fi
 rm -rf "$PLUGIN_DIR/public/hub"
 mkdir -p "$PLUGIN_DIR/public/hub"
 cp build/reinventwp-apps.js build/bot.js build/hub-3d.js "$PLUGIN_DIR/public/hub/"
+# The entry film's photographs.
+cp -R build/images "$PLUGIN_DIR/public/hub/images"

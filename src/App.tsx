@@ -26,7 +26,7 @@ import { hubThemes } from "./sun/theme";
 import { colorVariables, pageStyles, tokens, windowSurface } from "./sun/tokens";
 import theme from "./theme";
 import type { HubApp, HubData } from "./types";
-import { browser, playsIntro, rememberIntro } from "./welcome";
+import { firstName, greeting, playsIntro } from "./welcome";
 
 /** The colours of both sets, and the page around the hub: the sky instead of wp-admin's grey, on this page only. */
 const LIGHT = <GlobalStyles styles={[colorVariables, suiteVariables, pageStyles]} />;
@@ -329,22 +329,6 @@ function MoreApps({ apps, all, refresh }: { apps: HubApp[]; all: HubApp[]; refre
   );
 }
 
-/** Whether wp-admin printed anything visible (other plugins' notices) above this page. */
-function useNoticesAbove(): boolean {
-  const [above, setAbove] = useState(false);
-  useEffect(() => {
-    let node = document.getElementById("reinventwp-apps-root")?.previousElementSibling;
-    while (node) {
-      if (node instanceof HTMLElement && node.offsetHeight > 0) {
-        setAbove(true);
-        return;
-      }
-      node = node.previousElementSibling;
-    }
-  }, []);
-  return above;
-}
-
 /** From this much room on, the front desk fits beside two columns of cards (300 + 48 + 300, a gap of 56, and the desk's own 300). */
 const DESK_BESIDE_FROM = 1004;
 
@@ -430,11 +414,11 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
 }
 
 /**
- * The "Reinvent WP Apps" page, in two acts like a game: the intro (the homepage's 3D story and headline), then the
+ * The "Reinvent WP Apps" page, in two acts: the entry film (Intro.tsx: the old house becomes the new one), then the
  * dashboard, a window in the sky of the person's hour (sun/). The dashboard has the title, the Suite Pass
  * offer (sites without a paid licence only), and two columns: the summary and the app lists (the "Must have" apps,
  * the rest of the catalog with category chips, the site's own apps), and beside them, when there is room, the front
- * desk, the assistant drawn into the page. The intro plays once per browser tab (welcome.ts).
+ * desk, the assistant drawn into the page. The film plays on every visit (welcome.ts).
  */
 export default function App({ data }: { data: HubData }) {
   // Activate and Deactivate change a card in place (appSwitch.ts).
@@ -453,10 +437,9 @@ export default function App({ data }: { data: HubData }) {
   };
   const { installed, mustHave, more } = hubApps.sections(apps);
   const showSuite = data.show_suite !== false;
-  const noticesAbove = useNoticesAbove();
   const reduce = useReducedMotion();
   const { dark } = useSun();
-  const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search, browser.session()) ? "intro" : "dashboard"));
+  const [stage, setStage] = useState<"intro" | "dashboard">(() => (playsIntro(window.location.search) ? "intro" : "dashboard"));
   /** The dashboard was reached through the intro on this load, so it makes an entrance. */
   const [arrived, setArrived] = useState(false);
   const [columns, setColumns] = useState<HTMLElement | null>(null);
@@ -473,10 +456,15 @@ export default function App({ data }: { data: HubData }) {
   }, []);
 
   const enterDashboard = useCallback(() => {
-    rememberIntro(browser.session());
     window.scrollTo(0, 0);
     setArrived(true);
     setStage("dashboard");
+    // The film had the keyboard; now the page has it (entry-screen.md E.1).
+    const root = document.getElementById("reinventwp-apps-root");
+    if (root) {
+      root.tabIndex = -1;
+      root.focus({ preventScroll: true });
+    }
   }, []);
 
   const rise = (delay: number) =>
@@ -489,8 +477,8 @@ export default function App({ data }: { data: HubData }) {
       <ThemeProvider theme={theme}>
         {LIGHT}
         <Sky />
-        <Box sx={{ color: "text.primary", fontFamily: theme.typography.fontFamily, mr: { xs: 1.25, sm: 2.5 }, my: 2.5 }}>
-          <Intro flush={!noticesAbove} onDone={enterDashboard} />
+        <Box sx={{ fontFamily: theme.typography.fontFamily }}>
+          <Intro onDone={enterDashboard} welcome={[greeting(new Date().getHours()), firstName(data.user_name)].filter(Boolean).join(", ")} />
         </Box>
       </ThemeProvider>
     );

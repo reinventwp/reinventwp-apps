@@ -174,6 +174,8 @@ export const pageStyles = {
   ":where(#reinventwp-apps-root) :is(h1, h2, h3, h4)": { color: "inherit" },
   // wp-admin draws its blue focus ring around every clicked link. Here only the keyboard gets one.
   "#reinventwp-apps-root a:focus:not(:focus-visible)": { boxShadow: "none", outline: "none" },
+  // The page takes the keyboard after the entry film; it is not a control, so it shows no ring.
+  "#reinventwp-apps-root:focus": { outline: "none" },
   html: { backgroundColor: "rgb(var(--rwphub-edge))" },
   "body.wp-admin": {
     background: "transparent",
