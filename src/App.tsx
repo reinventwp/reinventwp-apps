@@ -563,7 +563,7 @@ export default function App({ data }: { data: HubData }) {
             </Box>
             {withDesk && (
               <DeskColumn entrance={arrived && !reduce}>
-                <Receptionist />
+                <Receptionist greeting={`${[greeting(new Date().getHours()), firstName(data.user_name)].filter(Boolean).join(", ")}.`} />
               </DeskColumn>
             )}
             <Stack {...rise(0.24)} component={motion.div} spacing={5} sx={{ gridArea: "lists", minWidth: 0 }}>

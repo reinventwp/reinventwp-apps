@@ -89,8 +89,9 @@ const strings = {
   ask_settings_title: "Assistant settings",
   ask_dialog_close: "Close",
   ask_privacy: "privacy",
-  reception_title: "Tell me about",
-  reception_intro: "I'm the front desk for your site. Complain, ask, or just think out loud: I'll listen and point you to a fix.",
+  /** The chat's entry page on the Apps page (src/bot/StartChat.tsx): under the host's greeting, and the one sentence. */
+  reception_help: "How can I help with your site?",
+  reception_intro: "I'm the front desk for your site. Complain, ask, or just think out loud: I'll listen and point you to a solution.",
   reception_start: "Start chatting",
   ask_soul_title: "From now on, your WordPress",
   ask_soul_link: "See everything the AI Agent can do",
@@ -433,5 +434,3 @@ export default strings;
 /** Endings typed after "From now on, your WordPress" on the assistant's welcome, one after another. */
 export const SOUL_PHRASES = ["has a soul.", "can think.", "can do admin tasks."];
 
-/** Endings typed after "Tell me about" on the receptionist's welcome (the Apps page), one after another. */
-export const RECEPTION_PHRASES = ["your slow pages.", "a layout that broke.", "a plugin you can't find.", "anything on your site."];

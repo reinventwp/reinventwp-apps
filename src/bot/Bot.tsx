@@ -70,6 +70,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
   // A host's spot may ask to wait (the Apps page's receptionist): an empty chat stays behind "Start chatting", and
   // Services hears nothing until it's pressed. An assistant the admin already opened doesn't wait.
   const hostWaits = useSyncExternalStore(embedStore.subscribe, embedStore.waitForStart, () => false);
+  const welcome = useSyncExternalStore(embedStore.subscribe, embedStore.welcome, () => null);
   // A spot inside a normal page (the Apps page's front desk): the chat brings its own header there.
   const inline = useSyncExternalStore(embedStore.subscribe, embedStore.inline, () => false);
   // The Apps page's spot after dark. Dialogs and menus opened from it are dark too: they share the theme.
@@ -190,11 +191,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
         {host &&
           waiting &&
           createPortal(
-            <StartChat
-              calm={inline}
-              onStart={() => setStarted(true)}
-              agentUrl="https://reinventwp.com/ai-agent?utm_source=wp_admin&utm_medium=plugin_ui&utm_campaign=reinventwp_assistant&utm_content=reception"
-            />,
+            <StartChat onStart={() => setStarted(true)} welcome={welcome} />,
             host,
           )}
         {host &&

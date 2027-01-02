@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { embedStore, installEmbedApi } from "./embed";
+import { embedStore, installEmbedApi, readWelcome } from "./embed";
 
 beforeAll(() => {
   // A bare window: the API is published on it and announces itself with an event.
@@ -72,5 +72,20 @@ describe("embed API for host pages", () => {
     const app = {} as HTMLElement;
     api.mount(app)();
     expect(embedStore.hosted()).toBe(true);
+  });
+});
+
+describe("readWelcome", () => {
+  it("keeps a host's picture and greeting, and nothing else", () => {
+    expect(readWelcome({ picture: "https://example.com/hub/images/a.webp", greeting: "  Good afternoon, Anna.  ", extra: 1 })).toEqual({
+      picture: "https://example.com/hub/images/a.webp",
+      greeting: "Good afternoon, Anna.",
+    });
+  });
+
+  it("drops what isn't text, cuts a long greeting, and gives null for no welcome", () => {
+    expect(readWelcome({ picture: 5, greeting: "" })).toEqual({});
+    expect(readWelcome({ greeting: "a".repeat(200) })?.greeting).toHaveLength(80);
+    expect(readWelcome(undefined)).toBeNull();
   });
 });

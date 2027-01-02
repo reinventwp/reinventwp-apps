@@ -49,11 +49,41 @@ export interface BotEmbedChange {
   savedAt: number;
 }
 
+/** What a host gives the entry page of a chat that waits (StartChat.tsx). */
+export interface BotWelcome {
+  /** The address of the host's picture for the top of the page. */
+  picture?: string;
+  /** The host's greeting, such as "Good afternoon, Anna." */
+  greeting?: string;
+}
+
+/** The longest greeting a host may hand over. */
+const MAX_GREETING_LENGTH = 80;
+
+/**
+ * A host's welcome, kept only in the shape the entry page uses.
+ *
+ * @example
+ * readWelcome({ picture: "https://example.com/hub/images/a.webp", greeting: "Good afternoon, Anna." }) // the same two
+ * readWelcome({ picture: 5 }) // {}
+ * readWelcome(undefined) // null
+ */
+export function readWelcome(given: unknown): BotWelcome | null {
+  if (!given || typeof given !== "object") return null;
+  const { picture, greeting } = given as { picture?: unknown; greeting?: unknown };
+  return {
+    ...(typeof picture === "string" && picture ? { picture } : {}),
+    ...(typeof greeting === "string" && greeting.trim() ? { greeting: greeting.trim().slice(0, MAX_GREETING_LENGTH) } : {}),
+  };
+}
+
 export interface BotMountOptions {
   agent?: BotAgentConfig;
   readOnly?: boolean;
   /** An empty chat waits behind a "Start chatting" button; nothing is asked of Services before it. */
   waitForStart?: boolean;
+  /** With `waitForStart`: the host's picture and greeting for the entry page. */
+  welcome?: BotWelcome;
   /** A spot inside a normal page (not a host app): unmounting gives the floating assistant back. */
   inline?: boolean;
 }
@@ -85,6 +115,8 @@ let hosted = false;
 let readOnly = false;
 /** The host wants an empty chat to wait behind "Start chatting". */
 let waitForStart = false;
+/** The waiting host's picture and greeting for the entry page. */
+let welcome: BotWelcome | null = null;
 /** The host is a spot inside a normal page: once it unmounts, the page counts as not hosted again. */
 let inline = false;
 /**
@@ -127,6 +159,8 @@ export const embedStore = {
   readOnly: () => readOnly,
   /** True while the mounted host wants an empty chat to wait behind "Start chatting". */
   waitForStart: () => waitForStart,
+  /** The waiting host's picture and greeting for the entry page, or null. */
+  welcome: () => welcome,
   /** True while the chat sits in a spot of a normal page: it then keeps its own header. */
   inline: () => inline,
   /** The tools the open admin pages give the assistant (names already carry the plugin's slug). */
@@ -187,12 +221,14 @@ export function installEmbedApi(): void {
       if (options?.agent && !window.reinventwpBotAgent) hostAgent = options.agent;
       readOnly = options?.readOnly === true;
       waitForStart = options?.waitForStart === true && !readOnly;
+      welcome = waitForStart ? readWelcome(options?.welcome) : null;
       inline = options?.inline === true;
       setHost(element);
       return () => {
         if (host !== element) return;
         readOnly = false;
         waitForStart = false;
+        welcome = null;
         lastLoad = null;
         setHost(null);
         inline = false;
