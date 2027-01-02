@@ -4,19 +4,74 @@ import PowerSettingsNewRoundedIcon from "@mui/icons-material/PowerSettingsNewRou
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import { Box, Button, CircularProgress, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
-import { useContext, useState, type ComponentType, type MouseEvent } from "react";
+import { useInView } from "framer-motion";
+import { useContext, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import hubApps from "./apps";
 import { switchApp, UpdateAppContext } from "./appSwitch";
 import FluidFill from "./bot/FluidFill";
 import { SoulBackdrop } from "./bot/SoulIntro";
 import appStories from "./story";
+import { STORY_HEIGHT } from "./story/StoryFrame";
 import { hubThemes } from "./sun/theme";
-import { alwaysLight, surface, tokens } from "./sun/tokens";
+import { alwaysLight, RAISED, surface, tokens } from "./sun/tokens";
 import strings from "./strings";
 import type { HubApp } from "./types";
 
 interface AppCardProps {
   app: HubApp;
+}
+
+/** How far a card grows up into the gap above it under the pointer (STORY_GROWN). */
+const RISE = 24;
+
+/**
+ * A canvas goes blank for a moment each time its size changes. This keeps a card's canvas at one height, tall enough for
+ * the grown card too, while the card grows and shrinks around it.
+ */
+function SteadyHeight({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const card = box.current?.parentElement;
+    if (!card) return undefined;
+    let width = 0;
+    const measure = () => {
+      if (card.offsetWidth === width) return;
+      width = card.offsetWidth;
+      setHeight(card.offsetHeight + RISE);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <Box ref={box} sx={{ bottom: 0, height: height ?? "100%", left: 0, position: "absolute", right: 0 }}>
+      {children}
+    </Box>
+  );
+}
+
+/** The layer behind a flagship card's content. Out of view its moving parts stand still. */
+function Scenery({ children }: { children: ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const inView = useInView(layer);
+  return (
+    <Box
+      aria-hidden
+      ref={layer}
+      sx={{
+        borderRadius: "inherit",
+        inset: 0,
+        pointerEvents: "none",
+        position: "absolute",
+        zIndex: 0,
+        ...(!inView && { "& *, & *::before, & *::after": { animationPlayState: "paused !important" } }),
+      }}
+    >
+      {children}
+    </Box>
+  );
 }
 
 /**
@@ -26,15 +81,37 @@ interface AppCardProps {
  */
 const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
   "natural-text-to-speech": () => (
-    <FluidFill fluid={{ surfaceOpacity: 0.12, movementSpeed: 0.8 }} sx={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none" }}>
-      {null}
-    </FluidFill>
+    <SteadyHeight>
+      <FluidFill fluid={{ surfaceOpacity: 0.12, movementSpeed: 0.8 }} sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {null}
+      </FluidFill>
+    </SteadyHeight>
   ),
   "ai-agent": () => <SoulBackdrop />,
 };
 
 /** Cards whose background is strong colour: their grey text goes near-black so it stays readable on it. */
 const ON_COLOUR = new Set(["natural-text-to-speech"]);
+
+/**
+ * Under the pointer the story grows to the card's width, so its small texts can be read (operator, 2 Jan 2027). It takes
+ * the card's own padding and grows the card up into the gap above it (App.tsx leaves that room), so the name, the
+ * buttons and the description stay where they are and no other card moves: RISE + TOP + BOTTOM is what the scene gains.
+ */
+const TOP = 18;
+const BOTTOM = 12;
+const STORY_BIG = {
+  "& [data-story-scene]": { height: STORY_HEIGHT + RISE + TOP + BOTTOM },
+  "& [data-story-caption]": { fontSize: 15 },
+} as const;
+const STORY_GROWN = { mt: `-${RISE}px`, pt: `${24 - TOP}px`, "& > [data-card-story]": { mb: `${8 - BOTTOM}px` }, ...STORY_BIG } as const;
+const GROW = "0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.06s";
+const STORY_MOTION = {
+  transition: `margin ${GROW}, padding ${GROW}, box-shadow ${GROW}`,
+  "& > [data-card-story]": { transition: `margin ${GROW}` },
+  "& [data-story-scene]": { transition: `height ${GROW}` },
+  "& [data-story-caption]": { transition: `font-size ${GROW}` },
+} as const;
 
 /**
  * Install, Get it and Coming soon: a soft grey pill without an outline, in the card's text colour (operator, 2 Jan 2027).
@@ -105,25 +182,31 @@ export default function AppCard({ app }: AppCardProps) {
         p: 3,
         borderRadius: 2,
         ...surface,
+        ...(Story && {
+          "@media (prefers-reduced-motion: no-preference)": STORY_MOTION,
+          // No pointer to grow it with: big from the start.
+          "@media (hover: none)": STORY_BIG,
+        }),
         // The line under the name, and the settings and power icons beside it, show under the pointer or the keyboard (operator, 2 Jan 2027).
         // A touch screen has no pointer: there they always show.
-        ...(!busy && {
-          "@media (hover: hover)": {
+        "@media (hover: hover)": {
+          "&:hover, &:has(:focus-visible)": { boxShadow: RAISED, ...(Story && STORY_GROWN) },
+          ...(!busy && {
             "&:not(:hover):not(:has(:focus-visible)) [data-card-switch]": { opacity: 0 },
             "&:not(:hover):not(:has(:focus-visible)) h3 a": { textDecorationColor: "transparent" },
-          },
-        }),
+          }),
+        },
         // A flagship card's background sits behind everything else in the card.
         ...(Background && { ...alwaysLight, backgroundColor: "#FFFFFF", backgroundImage: "none", position: "relative", overflow: "hidden", isolation: "isolate", "& > [data-card-content]": { position: "relative", zIndex: 1 } }),
       }}
     >
       {Background && (
-        <Box aria-hidden sx={{ position: "absolute", inset: 0, zIndex: 0, borderRadius: "inherit", pointerEvents: "none" }}>
+        <Scenery>
           <Background />
-        </Box>
+        </Scenery>
       )}
       {Story && (
-        <Box data-card-content sx={{ mx: -1, mb: 1 }}>
+        <Box data-card-content data-card-story sx={{ mx: -1, mb: 1 }}>
           <Story />
         </Box>
       )}
@@ -138,7 +221,8 @@ export default function AppCard({ app }: AppCardProps) {
               rel="noopener noreferrer"
               color="inherit"
               underline="always"
-              sx={{ textUnderlineOffset: "0.18em", textDecorationThickness: "1px" }}
+              // wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
+              sx={{ textUnderlineOffset: "0.18em", textDecorationThickness: "1px", "&, &:hover, &:focus": { color: "inherit" } }}
             >
               {app.name}
             </Link>

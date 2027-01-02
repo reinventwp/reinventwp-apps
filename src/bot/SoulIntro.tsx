@@ -64,22 +64,20 @@ interface HelixProps {
   blur?: number;
   /** How many px it shifts with the pointer; nearer things move more. */
   depth: number;
-  /** How far it reaches past its box on each side: the chat's padding by default, 0 in a card. */
-  bleed?: number;
 }
 
 /**
  * A glowing DNA double helix (like the AI Agent banner on WordPress.org). Each rung flips over and
  * back with a small delay after the one before it, so the two strands seem to twist in 3D.
  */
-function Helix({ top, height, rungs, dot, rotate, turn, opacity = 1, blur = 0, depth, bleed = BLEED }: HelixProps) {
+function Helix({ top, height, rungs, dot, rotate, turn, opacity = 1, blur = 0, depth }: HelixProps) {
   return (
     <Box
       aria-hidden
       sx={{
         position: "absolute",
-        left: -bleed,
-        right: -bleed,
+        left: -BLEED,
+        right: -BLEED,
         top,
         height,
         px: 1,
@@ -221,10 +219,11 @@ function Sparks() {
  * to 1 on each axis and eased like a spring, so the lights and the helices slide without
  * re-rendering React. Back to 0 when the pointer leaves. Off for reduced motion and touch screens.
  */
-function usePointerDrift() {
+function usePointerDrift(off = false) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (off) return undefined;
     const root = ref.current;
     const area = root?.closest("aside, article") ?? root;
     if (!root || !area) return undefined;
@@ -263,14 +262,14 @@ function usePointerDrift() {
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerleave", leave);
     };
-  }, []);
+  }, [off]);
 
   return ref;
 }
 
 /**
  * The welcome's scene alone, as a card's background (the AI Agent card on the Apps hub, operator 12-05): the drifting
- * lights and sparks over the whole card and the two DNA helices at the top. Fills its nearest positioned parent,
+ * lights and sparks over the whole card, without the DNA helices (operator, 2 Jan 2027). Fills its nearest positioned parent,
  * which clips it; it follows the pointer over the surrounding `article`.
  */
 export function SoulBackdrop() {
@@ -279,8 +278,6 @@ export function SoulBackdrop() {
     <Box ref={ref} aria-hidden data-soul-backdrop sx={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", borderRadius: "inherit" }}>
       <Aurora />
       <Sparks />
-      <Helix top={34} height={96} rungs={20} dot={9} rotate={7} turn={10} opacity={0.28} blur={2} depth={-5} bleed={0} />
-      <Helix top={6} height={84} rungs={26} dot={7} rotate={-6} turn={6.5} depth={9} bleed={0} />
     </Box>
   );
 }
@@ -297,6 +294,8 @@ interface SoulIntroProps {
   external: boolean;
   /** Small label over the example questions; none when left out. */
   tryLabel?: string;
+  /** Inside a page (the Apps page) nothing moves: no helices or sparks, the lights stand still, one fixed headline. */
+  calm?: boolean;
   /** The example questions, kept at the bottom, just above the composer. */
   children: ReactNode;
 }
@@ -306,20 +305,25 @@ interface SoulIntroProps {
  * lights and rising sparks behind, two DNA helices at the top (a sharp one in front of a soft one),
  * the headline in the middle, and the example questions at the bottom.
  */
-export default function SoulIntro({ title, phrases, intro, linkLabel, href, external, tryLabel, children }: SoulIntroProps) {
-  const typed = useTypewriter(phrases, true);
-  const ref = usePointerDrift();
+export default function SoulIntro({ title, phrases, intro, linkLabel, href, external, tryLabel, calm = false, children }: SoulIntroProps) {
+  const typed = useTypewriter(phrases, !calm);
+  const ref = usePointerDrift(calm);
   return (
-    <Box ref={ref} className="rwpbot-full-width" sx={{ position: "relative", flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+    <Box ref={ref} className="rwpbot-full-width" sx={{ position: "relative", flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", ...(calm && { "& *, & *::before, & *::after": { animation: "none !important" } }) }}>
       {/* The scene: reaches the panel's edges (a Stack resets its children's margins, so the layer reaches out instead). */}
       <Box aria-hidden sx={{ position: "absolute", top: -BLEED, left: -BLEED, right: -BLEED, bottom: -BLEED, overflow: "hidden", pointerEvents: "none", maskImage: FADE_BOTTOM, WebkitMaskImage: FADE_BOTTOM }}>
         <Aurora />
-        <Sparks />
+        {!calm && <Sparks />}
       </Box>
-      <Helix top={HEADER + 30} height={96} rungs={20} dot={9} rotate={7} turn={10} opacity={0.28} blur={2} depth={-5} />
-      <Helix top={HEADER + 2} height={84} rungs={26} dot={7} rotate={-6} turn={6.5} depth={9} />
+      {!calm && (
+        <>
+          <Helix top={HEADER + 30} height={96} rungs={20} dot={9} rotate={7} turn={10} opacity={0.28} blur={2} depth={-5} />
+          <Helix top={HEADER + 2} height={84} rungs={26} dot={7} rotate={-6} turn={6.5} depth={9} />
+        </>
+      )}
 
-      <Box sx={{ flex: `0 0 ${HEADER + 120}px` }} />
+      {/* Room for the helices; without them only the chat's header needs it. */}
+      <Box sx={{ flex: `0 0 ${calm ? HEADER : HEADER + 120}px` }} />
       <Box sx={{ flex: "1 1 8px" }} />
 
       <Typography

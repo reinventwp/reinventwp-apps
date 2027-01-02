@@ -191,6 +191,7 @@ export default function Bot({ config, agent }: { config: BotConfig; agent?: BotA
           waiting &&
           createPortal(
             <StartChat
+              calm={inline}
               onStart={() => setStarted(true)}
               agentUrl="https://reinventwp.com/ai-agent?utm_source=wp_admin&utm_medium=plugin_ui&utm_campaign=reinventwp_assistant&utm_content=reception"
             />,

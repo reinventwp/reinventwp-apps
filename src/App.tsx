@@ -41,6 +41,8 @@ function CardGrid({ apps }: { apps: HubApp[] }) {
       sx={{
         display: "grid",
         gap: 6,
+        // Room for a card in the first row to grow up into (AppCard.tsx).
+        mt: 4,
         // Columns follow the space the page has, not the window: the assistant panel narrows the
         // page, so cards drop from three columns to two instead of squeezing.
         gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
@@ -235,13 +237,15 @@ function useDeskBeside(element: HTMLElement | null): boolean {
 
 /** The front desk is never shorter than this, even when what is above it leaves less room. */
 const DESK_MIN_HEIGHT = 440;
+/** The page counts as standing still this long after the last scroll step. */
+const SCROLL_REST_MS = 120;
 /** The gap the front desk keeps to the window's bottom, and to wp-admin's bar once it sticks. */
 const DESK_GAP = 20;
 
 /**
  * The second column: it sticks under wp-admin's bar while the lists scroll, and its bottom edge stays on screen
  * from the first moment. Its height is the room between its top and the window's bottom, so when a promo above
- * pushes it down it starts shorter and grows as the page scrolls, and the chat's field is never below the fold.
+ * pushes it down it starts shorter and grows once the page has scrolled, and the chat's field is never below the fold.
  */
 function DeskColumn({ entrance, children }: { entrance: boolean; children: ReactNode }) {
   const column = useRef<HTMLDivElement>(null);
@@ -258,15 +262,22 @@ function DeskColumn({ entrance, children }: { entrance: boolean; children: React
     const ask = () => {
       frame ||= window.requestAnimationFrame(fit);
     };
+    // Every new height makes the chat draw itself again, so while the page scrolls it waits for a rest.
+    let rest = 0;
+    const onScroll = () => {
+      window.clearTimeout(rest);
+      rest = window.setTimeout(ask, SCROLL_REST_MS);
+    };
     fit();
-    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", ask);
     // What sits above (the promo, the summary) can change height after load.
     const above = new ResizeObserver(ask);
     if (element.parentElement) above.observe(element.parentElement);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", ask);
+      window.clearTimeout(rest);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", ask);
       above.disconnect();
     };

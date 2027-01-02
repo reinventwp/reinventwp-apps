@@ -32,6 +32,8 @@ export const colorSets = {
     amber: "#B26A00",
     /** The ink of the small stories on the cards, as "r, g, b". */
     ink: "7, 21, 34",
+    /** The soft shadow around a card, as "r, g, b". */
+    around: "7, 21, 34",
     /** Boxes in the stories: a window, a player, a label. */
     storyPaper: "#FFFFFF",
     scheme: "light",
@@ -52,6 +54,7 @@ export const colorSets = {
     quiet: "#8E9BB3",
     amber: "#F0B05A",
     ink: "227, 237, 247",
+    around: "0, 0, 0",
     storyPaper: "color-mix(in srgb, rgb(var(--rwphub-paper)) 86%, #E3EDF7)",
     scheme: "dark",
   },
@@ -100,13 +103,25 @@ export const tokens = {
 /** Phones and touch screens: the simpler version of the light. */
 export const SIMPLE_LIGHT = "@media (max-width: 767px), (hover: none)";
 
-/** A card on the sky: solid paper with its part of the light, a soft shadow and a lit edge. */
+/**
+ * A card has no outline: a soft shadow all around lifts it off the page, like the App Store's cards (operator, 2 Jan 2027).
+ * The hour's own shadow lies over it. `RAISED` is the card under the pointer.
+ */
+const around = (near: number, wide: number, blur: number) =>
+  `0 0 2px rgba(var(--rwphub-around), ${near}), 0 ${Math.round(blur / 4)}px ${blur}px rgba(var(--rwphub-around), ${wide})`;
+export const cardShadow = `${around(0.1, 0.1, 16)}, ${tokens.sun.shadow}`;
+export const RAISED = `${around(0.12, 0.2, 36)}, ${tokens.sun.shadow}`;
+/** Who asks the system for more contrast gets the outline back. */
+export const contrastEdge = { "@media (forced-colors: active), (prefers-contrast: more)": { border: `1px solid ${tokens.color.separator}` } } as const;
+
+/** A card on the sky: solid paper with its part of the light and a soft shadow. */
 export const surface = {
   backgroundColor: tokens.color.group,
   backgroundImage: tokens.sun.pool,
   backgroundAttachment: "fixed",
-  border: `1px solid ${tokens.color.separator}`,
-  boxShadow: `${tokens.sun.shadow}, ${tokens.sun.rim}`,
+  border: 0,
+  boxShadow: cardShadow,
+  ...contrastEdge,
   [SIMPLE_LIGHT]: { backgroundImage: tokens.sun.poolPhone, backgroundAttachment: "scroll" },
 } as const;
 

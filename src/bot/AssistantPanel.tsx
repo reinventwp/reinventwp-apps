@@ -904,6 +904,7 @@ export default function AssistantPanel({
             href={agentPageUrl(surface, "empty_chat")}
             external={surface !== "website"}
             tryLabel={strings.ask_try}
+            calm={inline}
           >
             <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} justifyContent="center">
               {chips.map((example) => (

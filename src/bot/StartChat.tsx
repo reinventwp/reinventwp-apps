@@ -11,16 +11,17 @@ const CHAT_BG = PAPER;
  * The chat before it starts, drawn into a host's spot that asked to wait (embed.ts `waitForStart`): the chat's own
  * welcome scene with one button. Until it is pressed, nothing is asked of Reinvent WP Services.
  */
-export default function StartChat({ onStart, agentUrl }: { onStart: () => void; agentUrl: string }) {
+export default function StartChat({ onStart, agentUrl, calm }: { onStart: () => void; agentUrl: string; calm: boolean }) {
   return (
     <Box sx={{ bgcolor: CHAT_BG, boxSizing: "border-box", color: "text.primary", display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", p: 2 }}>
       <SoulIntro
         title={strings.reception_title}
-        phrases={RECEPTION_PHRASES}
+        phrases={calm ? RECEPTION_PHRASES.slice(-1) : RECEPTION_PHRASES}
         intro={strings.reception_intro}
         linkLabel={strings.ask_soul_link}
         href={agentUrl}
         external
+        calm={calm}
       >
         <Button
           variant="contained"

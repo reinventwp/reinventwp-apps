@@ -52,7 +52,10 @@ interface StoryFrameProps {
   children: ReactNode;
 }
 
-/** A 200×128 scene with a caption under it that changes with each step. */
+/** The scene's height in a card at rest. */
+export const STORY_HEIGHT = 152;
+
+/** A 200×128 scene, scaled to the frame, with a caption under it that changes with each step. The card makes both bigger under the pointer (AppCard.tsx). */
 export default function StoryFrame({ captions, children }: StoryFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.3 });
@@ -64,10 +67,10 @@ export default function StoryFrame({ captions, children }: StoryFrameProps) {
 
   return (
     <Box ref={ref} sx={{ width: "100%" }}>
-      <Box aria-hidden="true" sx={{ height: 128, mx: "auto", maxWidth: 240, position: "relative", width: "100%" }}>
+      <Box aria-hidden="true" data-story-scene sx={{ height: STORY_HEIGHT, position: "relative", width: "100%" }}>
         <StoryContext.Provider value={{ phase, playing }}>{children}</StoryContext.Provider>
       </Box>
-      <Box sx={{ height: 22, position: "relative" }}>
+      <Box data-story-caption sx={{ fontSize: 12.5, height: 22, position: "relative" }}>
         <AnimatePresence initial={false}>
           <Box
             animate={{ opacity: 1, y: 0 }}
@@ -78,7 +81,6 @@ export default function StoryFrame({ captions, children }: StoryFrameProps) {
             transition={{ duration: reduced ? 0 : 0.3, ease: EASE }}
             sx={{
               color: "text.secondary",
-              fontSize: 12.5,
               fontWeight: 650,
               left: 0,
               lineHeight: "22px",

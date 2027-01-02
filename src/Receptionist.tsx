@@ -2,7 +2,7 @@ import { Box } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import strings from "./strings";
 import { useSun } from "./sun/sun";
-import { tokens } from "./sun/tokens";
+import { cardShadow, contrastEdge, tokens } from "./sun/tokens";
 
 /*
  * The dashboard's second column on a wide page: the site's front desk. The assistant (bot.js, a separate bundle) draws its chat
@@ -19,8 +19,8 @@ interface BotApi {
 }
 
 const READY_EVENT = "reinventwp-bot:ready";
-/** The chat moves into the spot once this much of it is on screen, and back out to float when none of it is. */
-const IN_VIEW = 0.3;
+/** The dashboard's entrance (App.tsx) is over by then. */
+const AFTER_ENTRANCE_MS = 900;
 
 const botApi = (): BotApi | null => (window as unknown as { reinventwpBotApi?: BotApi }).reinventwpBotApi ?? null;
 
@@ -45,25 +45,17 @@ export default function Receptionist() {
   const { dark } = useSun();
   const spot = useRef<HTMLDivElement>(null);
 
-  // The chat lives in the spot while the spot is on screen, and floats as usual without it.
+  // Drawing the chat is heavy, so it happens once: in a quiet moment after the entrance, not while the page scrolls
+  // (it made the page stop for a moment), and it stays in the spot as long as the page has one.
   useEffect(() => {
     const element = spot.current;
     if (!api || !element) return undefined;
     let unmount: (() => void) | null = null;
-    const watcher = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        if (entry.intersectionRatio >= IN_VIEW) unmount ??= api.mount(element, { inline: true, waitForStart: true });
-        else if (!entry.isIntersecting) {
-          unmount?.();
-          unmount = null;
-        }
-      },
-      { threshold: [0, IN_VIEW] },
-    );
-    watcher.observe(element);
+    const timer = window.setTimeout(() => {
+      unmount = api.mount(element, { inline: true, waitForStart: true });
+    }, AFTER_ENTRANCE_MS);
     return () => {
-      watcher.disconnect();
+      window.clearTimeout(timer);
       unmount?.();
     };
   }, [api]);
@@ -75,7 +67,7 @@ export default function Receptionist() {
       component="aside"
       data-rwpbot-theme={dark ? "dark" : undefined}
       ref={spot}
-      sx={{ bgcolor: dark ? tokens.color.group : "#FFFFFF", border: `1px solid ${tokens.color.separator}`, borderRadius: 3, boxShadow: tokens.sun.shadow, height: "100%", overflow: "hidden", position: "relative" }}
+      sx={{ bgcolor: dark ? tokens.color.group : "#FFFFFF", borderRadius: 3, boxShadow: cardShadow, ...contrastEdge, height: "100%", overflow: "hidden", position: "relative" }}
     />
   );
 }

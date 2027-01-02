@@ -37,9 +37,9 @@ function Stat({ value, label, tone, targets }: StatProps) {
         px: 2,
         py: 1.5,
         textAlign: "left",
-        transition: "border-color 150ms ease, transform 150ms ease",
+        transition: "box-shadow 150ms ease, transform 150ms ease",
         "&:hover, &:focus-visible": { transform: "translateY(-1px)" },
-        "&:focus-visible": { borderColor: "primary.main" },
+        "&:focus-visible": { outline: `2px solid ${tokens.color.accent}`, outlineOffset: 2 },
         "@media (prefers-reduced-motion: reduce)": { transition: "none" },
       }}
     >
