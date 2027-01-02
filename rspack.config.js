@@ -21,9 +21,6 @@ module.exports = {
     // RSPACK_OUT builds into another folder, to compare or test.
     path: path.resolve(__dirname, process.env.RSPACK_OUT || "build"),
     filename: "[name].js",
-    // The 3D hero (three.js) loads as its own file, hub-3d.js, only where it is shown.
-    // The query makes browsers fetch it again when it changes; the file on disk stays hub-3d.js.
-    chunkFilename: "[name].js?v=[contenthash:8]",
     publicPath: "auto",
     // Same names as the former webpack build.
     uniqueName: "reinventwp-apps-dashboard",
@@ -53,15 +50,9 @@ module.exports = {
   plugins: [
     // The entry film's photographs ship beside the scripts (src/intro/asset.ts finds them there).
     new rspack.CopyRspackPlugin({ patterns: [{ from: "images", to: "images" }] }),
-    // drei's HDR presets (useEnvironment, environment-assets) point at raw.githack.com; the hero never uses them,
-    // so a local stand-in keeps that address out of hub-3d.js (WordPress.org review, #1248).
-    new rspack.NormalModuleReplacementPlugin(
-      /@react-three[\\/]drei[\\/](core[\\/]useEnvironment|helpers[\\/]environment-assets)\.js$/,
-      path.resolve(__dirname, "src/hero/three/dreiNoPresets.js"),
-    ),
   ],
   optimization: {
-    // Keep three.js inside hub-3d.js instead of a separate vendors file, so a plugin ships three known files.
+    // No separate vendors files: a plugin ships two known scripts and the entry film's pictures.
     splitChunks: { cacheGroups: { default: false, defaultVendors: false } },
     minimizer: [new rspack.SwcJsMinimizerRspackPlugin({ extractComments: false, minimizerOptions: { format: { comments: false } } })],
   },

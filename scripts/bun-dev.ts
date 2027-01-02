@@ -7,7 +7,6 @@
 // PORT=3018 uses another port. Production builds use Rspack (rspack.config.js).
 import { watch } from "node:fs";
 import path from "node:path";
-import type { BunPlugin } from "bun";
 
 const root = path.join(import.meta.dir, "..");
 const port = Number(process.env.PORT) || 3017;
@@ -17,17 +16,6 @@ const HEADERS = {
   "Cache-Control": "no-store",
 };
 const ENTRIES: Record<string, string> = { "reinventwp-apps": "src/index.tsx", bot: "src/bot/index.tsx" };
-
-// Same swap as in rspack.config.js: drei's HDR presets point at raw.githack.com, and the hero never uses them.
-const dreiNoPresets: BunPlugin = {
-  name: "drei-no-presets",
-  setup(build) {
-    build.onLoad(
-      { filter: /@react-three[\\/]drei[\\/](core[\\/]useEnvironment|helpers[\\/]environment-assets)\.js$/ },
-      async () => ({ contents: await Bun.file(path.join(root, "src/hero/three/dreiNoPresets.js")).text(), loader: "js" }),
-    );
-  },
-};
 
 // Added in front of both bundles: listens for saves, and reloads the page (once, also when both are on it).
 const reloader = `(() => { if (window.__reinventDevReload) return; window.__reinventDevReload = new EventSource("http://localhost:${port}/events"); window.__reinventDevReload.onmessage = () => location.reload(); })();\n`;
@@ -40,12 +28,10 @@ async function build(name: string): Promise<string> {
     const result = await Bun.build({
       entrypoints: [path.join(root, ENTRIES[name])],
       target: "browser",
-      // One file: the 3D hero (hub-3d.js in the Rspack build) is inside reinventwp-apps.js here.
       format: "iife",
       sourcemap: "inline",
       define: { "process.env.NODE_ENV": '"development"' },
       env: "disable",
-      plugins: [dreiNoPresets],
     });
     const code = await result.outputs[0].text();
     console.log(`${name}.js built in ${Math.round(performance.now() - started)} ms`);

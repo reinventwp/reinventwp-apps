@@ -5,7 +5,7 @@
 #   ./scripts/install-into.sh <plugin dir> <hub php path> <class> <text domain> <package>
 #   ./scripts/install-into.sh ../reinvent-media-cleanup/plugin includes/class-rwpmc-hub.php Rwpmc_Hub reinvent-media-cleanup MediaCleanup
 #
-# Writes: <hub php path> (generated), public/hub/reinventwp-apps.js, public/hub/bot.js, public/hub/hub-3d.js, source/dashboard/ (readable source).
+# Writes: <hub php path> (generated), public/hub/reinventwp-apps.js, public/hub/bot.js, public/hub/images/, source/dashboard/ (readable source).
 # A plain `npm run build` also copies the first two into every published plugin (sync-published.sh); this script is
 # the release step, which checks and tests first and adds the source.
 set -e
@@ -25,7 +25,7 @@ STAMP="build/.verified"
 INPUTS="src images package.json package-lock.json tsconfig.json rspack.config.js"
 fresh_build() {
   [ -z "$FORCE_BUILD" ] && [ -f "$STAMP" ] || return 1
-  for file in reinventwp-apps.js bot.js hub-3d.js; do
+  for file in reinventwp-apps.js bot.js images/intro/house-old.webp; do
     [ -f "build/$file" ] || return 1
   done
   # shellcheck disable=SC2086 # A list of paths on purpose.

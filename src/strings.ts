@@ -4,7 +4,6 @@ const strings = {
   dashboard_title: "Future Dashboard",
   dashboard_by: "by Reinvent WP",
   summary: "%1$d of %2$d apps active on this site.",
-  scroll_down: "Scroll down",
   intro_label: "Welcome to Reinvent WP",
   /** reinventwp.com's headline: the film tells the homepage's story (old house, modern house, home of the future). */
   intro_promise: "Enhance your boring website with the latest web technology.",
