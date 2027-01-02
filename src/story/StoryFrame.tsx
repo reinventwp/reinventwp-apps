@@ -23,7 +23,10 @@ const StoryContext = createContext<StoryPlayback>({ phase: 2, playing: false });
 
 export const useStory = () => useContext(StoryContext);
 
-const usePageVisible = () => {
+/** Told each time the story has played to its end, just before it starts again (the card's carousel listens, shots/Carousel.tsx). */
+export const StoryEnd = createContext<(() => void) | null>(null);
+
+export const usePageVisible = () => {
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
 
   useEffect(() => {
@@ -37,10 +40,15 @@ const usePageVisible = () => {
 
 const useStoryTimer = (active: boolean): StoryPhase => {
   const [phase, setPhase] = useState<StoryPhase>(0);
+  const ended = useRef<(() => void) | null>(null);
+  ended.current = useContext(StoryEnd);
 
   useEffect(() => {
     if (!active) return undefined;
-    const timer = setTimeout(() => setPhase((current) => ((current + 1) % 3) as StoryPhase), PHASE_MS[phase]);
+    const timer = setTimeout(() => {
+      if (phase === 2) ended.current?.();
+      setPhase((current) => ((current + 1) % 3) as StoryPhase);
+    }, PHASE_MS[phase]);
     return () => clearTimeout(timer);
   }, [active, phase]);
 

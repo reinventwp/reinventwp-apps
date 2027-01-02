@@ -1,13 +1,19 @@
 /*
  * An app's screenshots from its WordPress.org page, for its card's carousel (Carousel.tsx).
  *
- * WordPress.org's plugin guideline 7: a plugin contacts no other server without the person's explicit consent, and
- * loading pictures from elsewhere counts. So nothing here runs until the person presses Back or Next on a card; the
- * arrow says "Screenshots from WordPress.org" before that press. Nothing is remembered: on the next visit every card
- * starts with its story again.
- * Then the browser itself asks api.wordpress.org for the list and loads the pictures from ps.w.org, without cookies
- * and without saying which page asked. Nothing goes to Reinvent WP.
+ * The browser itself asks api.wordpress.org for the list and loads the pictures from ps.w.org, without cookies and
+ * without saying which page asked. Nothing goes to Reinvent WP.
  */
+
+/**
+ * True: a card under the pointer asks WordPress.org by itself, so its carousel can turn without a press (operator,
+ * 2 Jan 2027). False: nothing is asked until the person presses Back or Next on that card, or slides it.
+ *
+ * OPEN before this ships inside a plugin: WordPress.org's plugin guideline 7 forbids contacting another server without
+ * the person's consent and names pictures loaded from elsewhere. WordPress's own plugin screens load from these same
+ * servers, so a reviewer may accept it with a line in the readme; nobody has confirmed that. The operator decides.
+ */
+export const AUTOMATIC = true;
 
 export interface Shot {
   src: string;
