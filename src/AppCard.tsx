@@ -10,6 +10,7 @@ import hubApps from "./apps";
 import { switchApp, UpdateAppContext } from "./appSwitch";
 import FluidFill from "./bot/FluidFill";
 import { SoulBackdrop } from "./bot/SoulIntro";
+import Carousel from "./shots/Carousel";
 import appStories from "./story";
 import { STORY_HEIGHT } from "./story/StoryFrame";
 import { hubThemes } from "./sun/theme";
@@ -196,6 +197,7 @@ function AppCard({ app }: AppCardProps) {
           "&:hover, &:has(:focus-visible)": { boxShadow: RAISED, ...(Story && STORY_GROWN) },
           ...(!busy && {
             "&:not(:hover):not(:has(:focus-visible)) [data-card-switch]": { opacity: 0 },
+            "&:not(:hover):not(:has(:focus-visible)) [data-card-shots-arrow]": { opacity: 0 },
             "&:not(:hover):not(:has(:focus-visible)) h3 a": { textDecorationColor: "transparent" },
           }),
         },
@@ -210,7 +212,10 @@ function AppCard({ app }: AppCardProps) {
       )}
       {Story && (
         <Box data-card-content data-card-story sx={{ mx: -1, mb: 1 }}>
-          <Story />
+          {/* The story first, then the app's screenshots (shots/Carousel.tsx). */}
+          <Carousel name={app.name} slug={app.slug}>
+            <Story />
+          </Carousel>
         </Box>
       )}
 
