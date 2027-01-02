@@ -5,7 +5,7 @@ import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import { Box, Button, CircularProgress, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { useInView } from "framer-motion";
-import { useContext, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { memo, useContext, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import hubApps from "./apps";
 import { switchApp, UpdateAppContext } from "./appSwitch";
 import FluidFill from "./bot/FluidFill";
@@ -21,6 +21,8 @@ interface AppCardProps {
   app: HubApp;
 }
 
+/** Extra height of a card's canvas, for a row that a taller neighbour stretches. */
+const SPARE = 48;
 /** How far a card grows up into the gap above it under the pointer (STORY_GROWN). */
 const RISE = 24;
 
@@ -36,9 +38,9 @@ function SteadyHeight({ children }: { children: ReactNode }) {
     if (!card) return undefined;
     let width = 0;
     const measure = () => {
-      if (card.offsetWidth === width) return;
+      if (!card.offsetWidth || card.offsetWidth === width) return;
       width = card.offsetWidth;
-      setHeight(card.offsetHeight + RISE);
+      setHeight(card.offsetHeight + RISE + SPARE);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -141,7 +143,8 @@ const PILL_ON_PICTURE = {
 } as const;
 
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
-export default function AppCard({ app }: AppCardProps) {
+/** Memoized below: a list that changes around a card doesn't make the card draw itself again. */
+function AppCard({ app }: AppCardProps) {
   const action = hubApps.action(app);
   const updateApp = useContext(UpdateAppContext);
   const [busy, setBusy] = useState<"activate" | "deactivate" | null>(null);
@@ -239,7 +242,7 @@ export default function AppCard({ app }: AppCardProps) {
                   href={action.href}
                   size="small"
                   // wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
-                  sx={{ borderRadius: 2, "&, &:hover, &:focus": { color: "inherit" } }}
+                  sx={{ "&, &:hover, &:focus": { borderRadius: "50%", color: "inherit" } }}
                 >
                   <SettingsOutlinedIcon />
                 </IconButton>
@@ -253,7 +256,7 @@ export default function AppCard({ app }: AppCardProps) {
                 href={power.url}
                 onClick={runSwitch(power.kind, power.url)}
                 size="small"
-                sx={{ borderRadius: 2, "&, &:hover, &:focus": { color: power.kind === "deactivate" ? "success.main" : "text.disabled" } }}
+                sx={{ "&, &:hover, &:focus": { borderRadius: "50%", color: power.kind === "deactivate" ? "success.main" : "text.disabled" } }}
               >
                 {busy ? <CircularProgress color="inherit" size={24} /> : <PowerSettingsNewRoundedIcon />}
               </IconButton>
@@ -291,3 +294,5 @@ export default function AppCard({ app }: AppCardProps) {
 
   return Background ? <ThemeProvider theme={hubThemes.light}>{card}</ThemeProvider> : card;
 }
+
+export default memo(AppCard);

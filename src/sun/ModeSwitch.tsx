@@ -38,7 +38,7 @@ export default function ModeSwitch() {
           aria-expanded={open}
           aria-controls={open ? id : undefined}
           onClick={(event) => setButton(event.currentTarget)}
-          sx={{ borderRadius: 2, color: "text.primary" }}
+          sx={{ color: "text.primary" }}
         >
           {dark ? <DarkModeIcon /> : <LightModeIcon />}
         </IconButton>

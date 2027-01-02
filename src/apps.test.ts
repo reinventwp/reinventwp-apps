@@ -186,4 +186,18 @@ describe("Popular chip", () => {
   it("is left out when no app is popular", () => {
     expect(hubApps.chips([list[1], list[3]], "All").map((chip) => chip.label)).toEqual(["AI", "Media", "All"]);
   });
+
+  it("finds apps by every typed word, in the catalog's order", () => {
+    const list = [
+      { ...app("cleaner", "missing"), description: "Removes old images", categories: ["Must have"] },
+      { ...app("image zoom", "active"), description: "Look closer" },
+      { ...app("audio", "missing"), category: "Content" },
+    ];
+    const find = (text: string) => hubApps.search(list, text).map((item) => item.slug);
+    expect(find("image")).toEqual(["cleaner", "image zoom"]);
+    expect(find("  OLD  image ")).toEqual(["cleaner"]);
+    expect(find("must have")).toEqual(["cleaner"]);
+    expect(find("content")).toEqual(["audio"]);
+    expect(find("zzz")).toEqual([]);
+  });
 });

@@ -92,6 +92,21 @@ function inCategory(apps: HubApp[], category: string): HubApp[] {
 }
 
 /**
+ * The apps that fit what someone typed: every word is somewhere in the name, the description or the categories. They keep
+ * the catalog's order.
+ *
+ * @example
+ * search(apps, "blurry image"); // Retina Images
+ */
+function search(apps: HubApp[], text: string): HubApp[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return apps.filter((app) => {
+    const text = [app.name, app.description, app.category, ...(app.categories ?? [])].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/**
  * The chip that is on: the one the user picked while it still exists, else the first chip (a category; "All" is last).
  *
  * @example
@@ -142,6 +157,6 @@ function siteLink(url: string, medium: "apps_hub" | "assistant", content?: strin
   }
 }
 
-const hubApps = { action, categorized, chips, group, inCategory, sections, selectedCategory, siteLink, summary, settingUrl };
+const hubApps = { action, categorized, chips, group, inCategory, search, sections, selectedCategory, siteLink, summary, settingUrl };
 
 export default hubApps;

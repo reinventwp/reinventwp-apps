@@ -172,6 +172,8 @@ const pageEdge = (menu: string) => ({
 export const pageStyles = {
   // wp-admin gives headings its own dark colour, also after dark. No stronger than that rule, so a colour set on a heading wins.
   ":where(#reinventwp-apps-root) :is(h1, h2, h3, h4)": { color: "inherit" },
+  // wp-admin draws its blue focus ring around every clicked link. Here only the keyboard gets one.
+  "#reinventwp-apps-root a:focus:not(:focus-visible)": { boxShadow: "none", outline: "none" },
   html: { backgroundColor: "rgb(var(--rwphub-edge))" },
   "body.wp-admin": {
     background: "transparent",
