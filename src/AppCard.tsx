@@ -11,7 +11,7 @@ import FluidFill from "./bot/FluidFill";
 import { SoulBackdrop } from "./bot/SoulIntro";
 import appStories from "./story";
 import { hubThemes } from "./sun/theme";
-import { alwaysLight, surface } from "./sun/tokens";
+import { alwaysLight, surface, tokens } from "./sun/tokens";
 import strings from "./strings";
 import type { HubApp } from "./types";
 
@@ -36,14 +36,31 @@ const CARD_BACKGROUND: Partial<Record<string, ComponentType>> = {
 /** Cards whose background is strong colour: their grey text goes near-black so it stays readable on it. */
 const ON_COLOUR = new Set(["natural-text-to-speech"]);
 
-/** Install and Get it wear the card's text colour. wp-admin's "a:hover, a:focus { color }" outranks MUI's classes. */
-const INHERIT = {
+/**
+ * Install, Get it and Coming soon: a soft grey pill without an outline, in the card's text colour (operator, 2 Jan 2027).
+ * wp-admin's "a:hover, a:focus { color }" outranks MUI's classes.
+ */
+const PILL = {
+  backgroundColor: tokens.color.track,
+  borderRadius: 999,
   flexShrink: 0,
+  fontWeight: 700,
   minWidth: 0,
-  px: 0.75,
-  "& .MuiButton-startIcon": { ml: 0, mr: 0.375 },
-  "& .MuiButton-endIcon": { ml: 0.375, mr: 0 },
+  px: 1.5,
+  "& .MuiButton-startIcon": { ml: -0.25, mr: 0.5 },
+  "& .MuiButton-endIcon": { ml: 0.5, mr: -0.25 },
   "&, &:hover, &:focus, &:active": { color: "inherit" },
+  "&:hover, &.Mui-focusVisible": { backgroundColor: `color-mix(in srgb, ${tokens.color.text} 15%, transparent)` },
+  "&.Mui-disabled": { color: "text.secondary" },
+  // High contrast modes drop soft fills: the edge comes back there.
+  "@media (forced-colors: active), (prefers-contrast: more)": { border: "1px solid currentColor" },
+} as const;
+
+/** On a flagship card's picture the pill is see-through white, so its dark text stays readable. */
+const PILL_ON_PICTURE = {
+  ...PILL,
+  backgroundColor: "rgba(255,255,255,0.5)",
+  "&:hover, &.Mui-focusVisible": { backgroundColor: "rgba(255,255,255,0.7)" },
 } as const;
 
 /** One app, styled like the plugin cards on reinventwp.com/plugins. */
@@ -161,22 +178,21 @@ export default function AppCard({ app }: AppCardProps) {
         )}
         {/* An app the site doesn't have: its button stands there too, always visible. */}
         {!power && app.coming_soon && (
-          <Button variant="outlined" size="small" disabled sx={{ flexShrink: 0 }}>
+          <Button variant="text" size="small" disabled sx={Background ? PILL_ON_PICTURE : PILL}>
             {strings.coming_soon}
           </Button>
         )}
         {/* "Get it", not on WordPress.org yet: a link to the plugin's page on reinventwp.com, which offers the zip; the hub never downloads or installs it. */}
         {!power && action && (
           <Button
-            variant={action.variant}
+            variant="text"
             color="inherit"
             size="small"
-            disableElevation
             href={action.href}
             aria-label={`${action.label}: ${app.name}`}
             startIcon={action.install ? <DownloadRoundedIcon /> : undefined}
             {...(action.external && { target: "_blank", rel: "noopener noreferrer", endIcon: <OpenInNewRoundedIcon /> })}
-            sx={INHERIT}
+            sx={Background ? PILL_ON_PICTURE : PILL}
           >
             {action.label}
           </Button>
