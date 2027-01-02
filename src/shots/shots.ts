@@ -9,9 +9,8 @@
  * True: a card under the pointer asks WordPress.org by itself, so its carousel can turn without a press (operator,
  * 2 Jan 2027). False: nothing is asked until the person presses Back or Next on that card, or slides it.
  *
- * OPEN before this ships inside a plugin: WordPress.org's plugin guideline 7 forbids contacting another server without
- * the person's consent and names pictures loaded from elsewhere. WordPress's own plugin screens load from these same
- * servers, so a reviewer may accept it with a line in the readme; nobody has confirmed that. The operator decides.
+ * Decided (operator, 2 Jan 2027, before hub 2.11.0 shipped): the pictures stay loaded from WordPress.org, and the
+ * plugins' readmes get no line for it. WordPress's own plugin screens load from these same servers.
  */
 export const AUTOMATIC = true;
 
